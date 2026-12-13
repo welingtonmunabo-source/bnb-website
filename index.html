@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#fff">
+  <title>Staykind — Find your kind of getaway</title>
+  <meta name="description" content="Discover welcoming stays, compare nightly rates, and message your host directly on WhatsApp.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #20231f;
+      --muted: #747871;
+      --line: #e8e9e5;
+      --paper: #fff;
+      --canvas: #fafaf8;
+      --green: #245c45;
+      --green-dark: #194733;
+      --lime: #dcedaa;
+      --serif: "Playfair Display", Georgia, serif;
+      --sans: "DM Sans", Arial, sans-serif;
+      --shadow: 0 18px 55px rgba(32, 35, 31, .12);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--sans); }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(1190px, calc(100% - 48px)); margin-inline: auto; }
+
+    .top-note { background: var(--green); color: #fff; text-align: center; padding: 9px 16px; font-size: 12px; letter-spacing: .02em; }
+    .top-note strong { color: var(--lime); font-weight: 700; }
+    header { background: rgba(255,255,255,.97); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
+    .nav { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: -.07em; }
+    .brand-mark { width: 34px; height: 34px; border-radius: 12px 12px 12px 4px; background: var(--green); color: white; display: grid; place-items: center; font-family: var(--serif); font-size: 22px; font-style: italic; letter-spacing: 0; }
+    .brand span:last-child { color: var(--green); }
+    .nav-links { display: flex; gap: 28px; color: #555b53; font-size: 13px; font-weight: 600; }
+    .nav-links a:hover { color: var(--green); }
+    .nav-right { display: flex; align-items: center; gap: 14px; }
+    .host-link { font-size: 13px; font-weight: 600; }
+    .icon-button { border: 1px solid var(--line); background: #fff; border-radius: 50%; width: 40px; height: 40px; display: grid; place-items: center; color: var(--ink); }
+
+    .hero { background: var(--canvas); padding: 46px 0 58px; overflow: hidden; }
+    .hero-inner { display: grid; grid-template-columns: 1fr .9fr; gap: 44px; align-items: center; }
+    .eyebrow { color: var(--green); text-transform: uppercase; letter-spacing: .15em; font-weight: 700; font-size: 10px; display: flex; align-items: center; gap: 9px; }
+    .eyebrow:before { content: ""; height: 1px; width: 24px; background: currentColor; }
+    h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(44px, 5vw, 66px); line-height: 1.06; letter-spacing: -.045em; margin: 17px 0 18px; max-width: 580px; }
+    h1 em { font-weight: 600; color: var(--green); }
+    .hero-copy { max-width: 480px; color: var(--muted); font-size: 15px; line-height: 1.75; margin: 0 0 25px; }
+    .hero-cta { display: inline-flex; align-items: center; gap: 10px; color: white; background: var(--green); padding: 14px 19px; border-radius: 7px; font-size: 13px; font-weight: 700; transition: background .2s, transform .2s; }
+    .hero-cta:hover { background: var(--green-dark); transform: translateY(-2px); }
+    .hero-cta svg { width: 16px; }
+    .hero-trust { display: flex; align-items: center; gap: 11px; margin-top: 24px; font-size: 11px; color: var(--muted); }
+    .avatars { display: flex; padding-left: 5px; }
+    .avatars span { width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--canvas); margin-left: -5px; display: grid; place-items: center; font-size: 9px; background: #e6d3bf; }
+    .avatars span:nth-child(2) { background: #ceddd1; }
+    .avatars span:nth-child(3) { background: #e4d8a8; }
+    .hero-photo { height: 330px; position: relative; }
+    .hero-photo img { width: 100%; height: 100%; object-fit: cover; border-radius: 5px 80px 5px 5px; }
+    .photo-card { position: absolute; bottom: 20px; left: -22px; background: #fff; border-radius: 5px; padding: 13px 16px; box-shadow: var(--shadow); display: flex; gap: 11px; align-items: center; }
+    .photo-card-icon { width: 35px; height: 35px; border-radius: 50%; background: #edf3e6; display: grid; place-items: center; color: var(--green); }
+    .photo-card b { font-size: 11px; display: block; }
+    .photo-card small { color: var(--muted); font-size: 10px; }
+
+    .search-section { margin-top: -26px; position: relative; z-index: 2; }
+    .search-panel { background: white; border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 12px 35px rgba(30,40,32,.08); padding: 10px; display: grid; grid-template-columns: 1.2fr 1fr 1fr .75fr auto; align-items: center; }
+    .search-field { display: flex; flex-direction: column; gap: 5px; padding: 6px 16px; border-right: 1px solid var(--line); min-width: 0; }
+    .search-field label { color: var(--ink); font-size: 10px; font-weight: 700; }
+    .search-field input, .search-field select { border: 0; outline: 0; padding: 0; background: transparent; color: var(--muted); font-size: 12px; min-width: 0; width: 100%; }
+    .search-field input::-webkit-calendar-picker-indicator { cursor: pointer; }
+    .search-btn { border: 0; border-radius: 6px; background: var(--green); color: white; height: 47px; padding: 0 19px; display: flex; gap: 8px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+    .search-btn:hover { background: var(--green-dark); }
+    .search-btn svg { width: 16px; }
+
+    .section { padding: 66px 0 78px; }
+    .section-top { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 24px; }
+    .section-kicker { color: var(--green); font-size: 10px; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; margin-bottom: 9px; }
+    h2 { font-family: var(--serif); font-weight: 600; font-size: clamp(29px, 3vw, 38px); letter-spacing: -.035em; margin: 0; }
+    .section-sub { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+    .view-all { color: var(--green); font-size: 12px; font-weight: 700; white-space: nowrap; border-bottom: 1px solid #aebfae; padding-bottom: 4px; }
+    .filters { display: flex; align-items: center; gap: 9px; overflow-x: auto; padding: 4px 0 17px; scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .filter-chip { flex: 0 0 auto; border: 1px solid var(--line); background: white; color: #5e635c; border-radius: 30px; padding: 9px 14px; font-size: 11px; font-weight: 600; transition: .2s; }
+    .filter-chip:hover, .filter-chip.active { color: white; background: var(--green); border-color: var(--green); }
+    .filter-glyph { margin-right: 6px; font-size: 13px; }
+    .results-line { font-size: 11px; color: var(--muted); margin: 0 0 13px; min-height: 14px; }
+    .listing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 31px 21px; }
+    .listing { min-width: 0; }
+    .listing-photo { position: relative; aspect-ratio: 1.25 / 1; border-radius: 7px; overflow: hidden; background: #edf0e9; }
+    .listing-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .45s; }
+    .listing:hover .listing-photo img { transform: scale(1.035); }
+    .badge { position: absolute; top: 12px; left: 12px; background: rgba(255,255,255,.94); padding: 7px 10px; border-radius: 3px; font-size: 9px; font-weight: 700; letter-spacing: .02em; }
+    .favorite { position: absolute; top: 10px; right: 11px; width: 34px; height: 34px; border-radius: 50%; border: 0; color: white; background: rgba(33,38,33,.25); display: grid; place-items: center; font-size: 19px; transition: .2s; }
+    .favorite:hover, .favorite.saved { background: white; color: #b94a48; }
+    .listing-info { padding: 12px 1px 0; }
+    .listing-location { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; }
+    .rating { font-weight: 500; white-space: nowrap; }
+    .rating span { color: #c79748; margin-right: 3px; }
+    .listing-title { color: var(--muted); font-size: 11px; margin: 6px 0 10px; }
+    .listing-bottom { border-top: 1px solid #f0f0ed; padding-top: 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .price { font-size: 12px; font-weight: 700; }
+    .price small { color: var(--muted); font-size: 10px; font-weight: 400; }
+    .inquire-link { border: 0; background: transparent; color: var(--green); font-size: 10px; font-weight: 700; padding: 5px 0; }
+    .inquire-link:hover { text-decoration: underline; }
+    .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); grid-column: 1/-1; }
+    .empty-state strong { display: block; color: var(--ink); font-family: var(--serif); font-size: 24px; margin-bottom: 8px; }
+    .empty-state button { border: 0; background: var(--green); color: white; border-radius: 5px; padding: 10px 15px; margin-top: 12px; font-size: 12px; }
+
+    .host-banner { padding: 0 0 75px; }
+    .host-panel { background: #eef2e9; border-radius: 8px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; min-height: 245px; }
+    .host-text { padding: 40px 48px; align-self: center; }
+    .host-text h2 { font-size: 32px; }
+    .host-text p { color: var(--muted); font-size: 12px; line-height: 1.7; max-width: 400px; margin: 12px 0 20px; }
+    .host-image { min-height: 245px; }
+    .host-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    footer { border-top: 1px solid var(--line); padding: 30px 0; }
+    .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; color: var(--muted); font-size: 10px; }
+    .footer-links { display: flex; gap: 20px; }
+    .footer-links a:hover { color: var(--green); }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(17,25,19,.52); padding: 20px; align-items: center; justify-content: center; }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: min(470px, 100%); background: white; border-radius: 10px; padding: 27px; position: relative; box-shadow: var(--shadow); max-height: 95vh; overflow-y: auto; }
+    .modal-close { position: absolute; top: 13px; right: 14px; border: 0; background: transparent; font-size: 23px; color: var(--muted); }
+    .modal h2 { font-size: 29px; padding-right: 25px; }
+    .modal-intro { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 8px 0 18px; }
+    .modal-stay { background: var(--canvas); padding: 11px 13px; border-radius: 5px; font-size: 12px; font-weight: 700; margin-bottom: 16px; }
+    .modal-stay small { display: block; color: var(--muted); font-size: 10px; margin-top: 4px; font-weight: 400; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-field.full { grid-column: 1/-1; }
+    .form-field label { font-size: 10px; font-weight: 700; }
+    .form-field input, .form-field select { width: 100%; border: 1px solid var(--line); border-radius: 5px; padding: 11px; outline: 0; color: var(--ink); font-size: 12px; }
+    .form-field input:focus, .form-field select:focus { border-color: var(--green); }
+    .whatsapp-submit { border: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 9px; padding: 13px; border-radius: 5px; color: white; background: #218c5b; font-weight: 700; font-size: 12px; margin-top: 2px; }
+    .whatsapp-submit:hover { background: #18764b; }
+    .privacy-note { color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; margin: 11px 0 0; }
+
+    @media (max-width: 850px) {
+      .hero-inner { grid-template-columns: 1fr .85fr; gap: 25px; }
+      .hero-photo { height: 285px; }
+      .search-panel { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .search-field:first-child { grid-column: 1/-1; border-right: 0; border-bottom: 1px solid var(--line); padding-bottom: 11px; }
+      .search-field:nth-child(2), .search-field:nth-child(3) { padding-top: 11px; }
+      .search-field:nth-child(3) { border-right: 0; }
+      .search-field:nth-child(4) { border-right: 0; padding-top: 11px; }
+      .search-btn { grid-column: 1/-1; }
+      .listing-grid { grid-template-columns: repeat(2, 1fr); }
+      .nav-links { gap: 16px; }
+    }
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 32px, 440px); }
+      .top-note { font-size: 10px; }
+      .nav { min-height: 62px; }
+      .nav-links { display: none; }
+      .host-link { font-size: 11px; }
+      .hero { padding: 35px 0 47px; }
+      .hero-inner { grid-template-columns: 1fr; gap: 25px; }
+      h1 { font-size: 47px; max-width: 440px; }
+      .hero-copy { font-size: 13px; }
+      .hero-photo { height: 225px; margin-left: 16px; }
+      .photo-card { left: -15px; bottom: 11px; }
+      .search-section { margin-top: -22px; }
+      .search-panel { grid-template-columns: 1fr 1fr; padding: 8px; gap: 2px 0; }
+      .search-field:first-child { grid-column: 1/-1; }
+      .search-field:nth-child(2) { border-right: 1px solid var(--line); }
+      .search-field:nth-child(3) { border-right: 0; }
+      .search-field:nth-child(4) { display: flex; grid-column: 1/-1; border-right: 0; padding-top: 9px; }
+      .search-field { padding-inline: 10px; }
+      .search-btn { grid-column: 1/-1; height: 43px; margin-top: 5px; }
+      .section { padding: 49px 0 55px; }
+      .section-top { align-items: start; }
+      .view-all { margin-top: 24px; font-size: 10px; }
+      .listing-grid { grid-template-columns: 1fr; gap: 24px; }
+      .listing-photo { aspect-ratio: 1.35 / 1; }
+      .listing-location { font-size: 13px; }
+      .listing-title { font-size: 12px; }
+      .host-banner { padding-bottom: 50px; }
+      .host-panel { grid-template-columns: 1fr; }
+      .host-text { padding: 28px 25px; }
+      .host-text h2 { font-size: 28px; }
+      .host-image { min-height: 175px; }
+      .footer-inner { flex-direction: column; text-align: center; }
+      .footer-links { gap: 14px; }
+      .modal { padding: 23px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-note">A little more local, a lot more memorable. <strong>Find your next stay.</strong></div>
+  <header>
+    <nav class="nav wrap" aria-label="Main navigation">
+      <a class="brand" href="#" aria-label="Staykind home"><span class="brand-mark">s</span><span>staykind</span></a>
+      <div class="nav-links">
+        <a href="#stays">Find a stay</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#host">For hosts</a>
+      </div>
+      <div class="nav-right">
+        <a class="host-link" href="#host">List your place <span aria-hidden="true">↗</span></a>
+        <button class="icon-button" type="button" aria-label="Open booking inquiry" onclick="openBooking()">☰</button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-inner wrap">
+        <div>
+          <div class="eyebrow">Good places. Good people.</div>
+          <h1>Stay somewhere<br>that feels like <em>you.</em></h1>
+          <p class="hero-copy">Thoughtful homes, tucked-away cabins, and little places worth the trip. Find your next escape and talk directly with your host.</p>
+          <a class="hero-cta" href="#stays">Explore the stays <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <div class="hero-trust"><div class="avatars" aria-hidden="true"><span>J</span><span>M</span><span>A</span></div><span>Small stays, warm welcomes, no guesswork.</span></div>
+        </div>
+        <div class="hero-photo">
+          <img src="https://images.unsplash.com/photo-1449158743715-0a90ebb6d2d8?auto=format&amp;fit=crop&amp;w=1100&amp;q=85" alt="A cozy cabin tucked into a leafy garden">
+          <div class="photo-card"><span class="photo-card-icon">✦</span><span><b>Made for getting away</b><small>Find a place to slow down</small></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="search-section wrap" aria-label="Search stays">
+      <form class="search-panel" id="search-form">
+        <div class="search-field">
+          <label for="destination">Where to?</label>
+          <input id="destination" type="search" placeholder="Try a city or destination">
+        </div>
+        <div class="search-field">
+          <label for="checkin">Check in</label>
+          <input id="checkin" type="date" aria-label="Check-in date">
+        </div>
+        <div class="search-field">
+          <label for="checkout">Check out</label>
+          <input id="checkout" type="date" aria-label="Check-out date">
+        </div>
+        <div class="search-field">
+          <label for="guests">Guests</label>
+          <select id="guests" aria-label="Number of guests">
+            <option value="">Any guests</option><option value="1">1 guest</option><option value="2">2 guests</option><option value="3">3 guests</option><option value="4">4 guests</option><option value="5">5+ guests</option>
+          </select>
+        </div>
+        <button class="search-btn" type="submit"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" stroke="currentColor" stroke-width="1.7"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Search stays</button>
+      </form>
+    </section>
+
+    <section class="section wrap" id="stays">
+      <div class="section-top">
+        <div><div class="section-kicker">Handpicked for you</div><h2>Find your kind of getaway</h2><p class="section-sub">A few lovely places to start dreaming about.</p></div>
+        <a class="view-all" href="#stays" id="clear-filters">VIEW ALL STAYS ↗</a>
+      </div>
+      <div class="filters" role="group" aria-label="Filter by stay type">
+        <button class="filter-chip active" type="button" data-category="all"><span class="filter-glyph">✦</span>All stays</button>
+        <button class="filter-chip" type="button" data-category="cabin"><span class="filter-glyph">⌂</span>Cabins</button>
+        <button class="filter-chip" type="button" data-category="beach"><span class="filter-glyph">♒</span>By the water</button>
+        <button class="filter-chip" type="button" data-category="countryside"><span class="filter-glyph">❋</span>Countryside</button>
+        <button class="filter-chip" type="button" data-category="city"><span class="filter-glyph">▦</span>City stays</button>
+      </div>
+      <p class="results-line" id="results-line" aria-live="polite"></p>
+      <div class="listing-grid" id="listing-grid"></div>
+    </section>
+
+    <section class="host-banner wrap" id="host">
+      <div class="host-panel">
+        <div class="host-text"><div class="section-kicker">A place of your own?</div><h2>Good guests start<br>with a good host.</h2><p>Share your space with people who appreciate the little things. We make it simple to connect directly and answer every inquiry.</p><button class="hero-cta" type="button" onclick="openBooking()">Talk to us about hosting <span aria-hidden="true">↗</span></button></div>
+        <div class="host-image"><img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&amp;fit=crop&amp;w=1100&amp;q=85" alt="Warm, sunlit living room in a welcoming home" loading="lazy"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="how-it-works">
+    <div class="footer-inner wrap">
+      <a class="brand" href="#" aria-label="Staykind home"><span class="brand-mark">s</span><span>staykind</span></a>
+      <span>Stay a little closer to what matters.</span>
+      <div class="footer-links"><a href="#stays">Find a stay</a><a href="#host">List your place</a><a href="#" onclick="openBooking(); return false;">Get in touch</a></div>
+      <span>© <span id="year"></span> Staykind</span>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="booking-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <button class="modal-close" type="button" aria-label="Close" onclick="closeBooking()">×</button>
+      <div class="section-kicker">A direct line to your host</div>
+      <h2 id="modal-title">Ask about this stay</h2>
+      <p class="modal-intro">Share a few details and we'll open WhatsApp with your message ready to send. Your booking is confirmed directly with the host.</p>
+      <div class="modal-stay" id="modal-stay">Choose a stay<small>Dates and availability are confirmed by the host.</small></div>
+      <form id="booking-form">
+        <div class="form-grid">
+          <div class="form-field full"><label for="guest-name">Your name</label><input id="guest-name" name="name" autocomplete="name" placeholder="e.g. Alex Morgan" required></div>
+          <div class="form-field"><label for="booking-checkin">Check in</label><input id="booking-checkin" name="checkin" type="date" required></div>
+          <div class="form-field"><label for="booking-checkout">Check out</label><input id="booking-checkout" name="checkout" type="date" required></div>
+          <div class="form-field full"><label for="booking-guests">Guests</label><select id="booking-guests" name="guests"><option>1 guest</option><option selected>2 guests</option><option>3 guests</option><option>4 guests</option><option>5+ guests</option></select></div>
+        </div>
+        <button class="whatsapp-submit" type="submit"><span aria-hidden="true">◉</span> Continue in WhatsApp</button>
+        <p class="privacy-note">This opens WhatsApp with a pre-filled inquiry. Nothing is sent until you press send.</p>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Replace this with the host's WhatsApp number in international format (digits only).
+    const WHATSAPP_NUMBER = "254784793942";
+
+    const stays = [
+      { id: 1, title: "The little A-frame in the woods", location: "Woodstock, New York", category: "cabin", guests: 4, price: 185, rating: "4.98", reviews: 124, badge: "GUEST FAVORITE", image: "photo-1449158743715-0a90ebb6d2d8" },
+      { id: 2, title: "Salt air & slow mornings", location: "Montauk, New York", category: "beach", guests: 3, price: 220, rating: "4.96", reviews: 89, badge: "RARE FIND", image: "photo-1499793983690-e29da59ef1c2" },
+      { id: 3, title: "A farmhouse with room to breathe", location: "Hudson Valley, New York", category: "countryside", guests: 6, price: 265, rating: "4.91", reviews: 67, badge: "GUEST FAVORITE", image: "photo-1500382017468-9049fed747ef" },
+      { id: 4, title: "Light-filled loft, just off the square", location: "Brooklyn, New York", category: "city", guests: 2, price: 149, rating: "4.89", reviews: 203, badge: "DESIGN PICK", image: "photo-1600210492486-724fe5c67fb0" },
+      { id: 5, title: "A cabin made for doing nothing", location: "Catskills, New York", category: "cabin", guests: 5, price: 195, rating: "4.97", reviews: 116, badge: "GUEST FAVORITE", image: "photo-1510798831971-661eb04b3739" },
+      { id: 6, title: "Blue door by the water", location: "Cape May, New Jersey", category: "beach", guests: 4, price: 205, rating: "4.93", reviews: 58, badge: "RARE FIND", image: "photo-1499793983690-e29da59ef1c2" }
+    ];
+
+    let activeCategory = "all";
+    let searchQuery = "";
+    let guestLimit = 0;
+    let selectedStay = null;
+    const savedStays = new Set();
+    const grid = document.getElementById("listing-grid");
+    const resultsLine = document.getElementById("results-line");
+
+    function renderStays() {
+      const filtered = stays.filter((stay) => {
+        const matchesCategory = activeCategory === "all" || stay.category === activeCategory;
+        const matchesText = !searchQuery || `${stay.title} ${stay.location}`.toLowerCase().includes(searchQuery);
+        const matchesGuests = !guestLimit || stay.guests >= guestLimit;
+        return matchesCategory && matchesText && matchesGuests;
+      });
+
+      resultsLine.textContent = `${filtered.length} ${filtered.length === 1 ? "stay" : "stays"} to explore`;
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty-state"><strong>No stays found just yet.</strong>Try another destination or clear your filters.<br><button type="button" onclick="resetSearch()">Show all stays</button></div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map((stay) => `
+        <article class="listing">
+          <div class="listing-photo">
+            <img src="https://images.unsplash.com/${stay.image}?auto=format&amp;fit=crop&amp;w=850&amp;q=82" alt="${stay.title} in ${stay.location}" loading="lazy">
+            <span class="badge">${stay.badge}</span>
+            <button type="button" class="favorite ${savedStays.has(stay.id) ? "saved" : ""}" aria-label="${savedStays.has(stay.id) ? "Remove from" : "Add to"} favorites" aria-pressed="${savedStays.has(stay.id)}" onclick="toggleFavorite(${stay.id}, this)">♡</button>
+          </div>
+          <div class="listing-info">
+            <div class="listing-location"><span>${stay.location}</span><span class="rating"><span>★</span>${stay.rating} (${stay.reviews})</span></div>
+            <p class="listing-title">${stay.title} · Up to ${stay.guests} guests</p>
+            <div class="listing-bottom"><span class="price">$${stay.price} <small>/ night</small></span><button type="button" class="inquire-link" onclick="openBooking(${stay.id})">Ask about dates ↗</button></div>
+          </div>
+        </article>`).join("");
+    }
+
+    function toggleFavorite(id, button) {
+      if (savedStays.has(id)) savedStays.delete(id);
+      else savedStays.add(id);
+      button.classList.toggle("saved", savedStays.has(id));
+      button.setAttribute("aria-pressed", String(savedStays.has(id)));
+      button.setAttribute("aria-label", `${savedStays.has(id) ? "Remove from" : "Add to"} favorites`);
+    }
+
+    function resetSearch() {
+      searchQuery = "";
+      guestLimit = 0;
+      activeCategory = "all";
+      document.getElementById("destination").value = "";
+      document.getElementById("guests").value = "";
+      document.querySelectorAll(".filter-chip").forEach((chip) => chip.classList.toggle("active", chip.dataset.category === "all"));
+      renderStays();
+    }
+
+    function openBooking(stayId) {
+      selectedStay = stays.find((stay) => stay.id === stayId) || null;
+      document.getElementById("modal-stay").innerHTML = selectedStay
+        ? `${selectedStay.title} · ${selectedStay.location}<small>From $${selectedStay.price} per night · Dates confirmed directly with the host.</small>`
+        : "General inquiry<small>Tell us what kind of stay you're looking for.</small>";
+      const searchCheckin = document.getElementById("checkin").value;
+      const searchCheckout = document.getElementById("checkout").value;
+      const searchGuests = document.getElementById("guests").value;
+      const bookingCheckin = document.getElementById("booking-checkin");
+      const bookingCheckout = document.getElementById("booking-checkout");
+      if (searchCheckin) bookingCheckin.value = searchCheckin;
+      if (searchCheckout) bookingCheckout.value = searchCheckout;
+      bookingCheckout.min = searchCheckin || "";
+      if (searchGuests) {
+        const guestLabel = searchGuests === "1" ? " guest" : " guests";
+        document.getElementById("booking-guests").value = `${searchGuests}${guestLabel}`;
+      }
+      document.getElementById("booking-modal").classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeBooking() {
+      document.getElementById("booking-modal").classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    document.querySelectorAll(".filter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        activeCategory = chip.dataset.category;
+        document.querySelectorAll(".filter-chip").forEach((item) => item.classList.toggle("active", item === chip));
+        renderStays();
+      });
+    });
+
+    document.getElementById("search-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      searchQuery = document.getElementById("destination").value.trim().toLowerCase();
+      guestLimit = Number(document.getElementById("guests").value) || 0;
+      const checkin = document.getElementById("checkin").value;
+      const checkout = document.getElementById("checkout").value;
+      if (checkin && checkout && checkout <= checkin) {
+        document.getElementById("checkout").setCustomValidity("Check-out must be after check-in.");
+        document.getElementById("checkout").reportValidity();
+        return;
+      }
+      document.getElementById("checkout").setCustomValidity("");
+      renderStays();
+      document.getElementById("stays").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("checkin").addEventListener("change", (event) => {
+      const checkout = document.getElementById("checkout");
+      checkout.min = event.target.value;
+      if (checkout.value && checkout.value <= event.target.value) checkout.value = "";
+      checkout.setCustomValidity("");
+    });
+
+    document.getElementById("booking-checkin").addEventListener("change", (event) => {
+      const checkout = document.getElementById("booking-checkout");
+      checkout.min = event.target.value;
+      if (checkout.value && checkout.value <= event.target.value) checkout.value = "";
+      checkout.setCustomValidity("");
+    });
+
+    document.getElementById("clear-filters").addEventListener("click", (event) => {
+      event.preventDefault();
+      resetSearch();
+    });
+
+    document.getElementById("booking-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const checkin = form.elements.checkin.value;
+      const checkout = form.elements.checkout.value;
+      if (checkout <= checkin) {
+        form.elements.checkout.setCustomValidity("Check-out must be after check-in.");
+        form.elements.checkout.reportValidity();
+        return;
+      }
+      form.elements.checkout.setCustomValidity("");
+      const name = form.elements.name.value.trim();
+      const guests = form.elements.guests.value;
+      const stayName = selectedStay ? `${selectedStay.title} in ${selectedStay.location}` : "a Staykind listing";
+      const message = `Hi! I'm ${name}. I'm interested in ${stayName}. Could you please check availability for ${checkin} to ${checkout} for ${guests}?`;
+      const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    });
+
+    document.getElementById("booking-modal").addEventListener("click", (event) => {
+      if (event.target.id === "booking-modal") closeBooking();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeBooking();
+    });
+    document.getElementById("year").textContent = new Date().getFullYear();
+    renderStays();
+  </script>
+</body>
+</html>
