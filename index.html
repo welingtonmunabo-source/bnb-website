@@ -8,7 +8,9 @@
   <meta name="description" content="One-bedroom apartment at Misty Springs, Westlands. KSh 8,500 per night or KSh 180,000 per month. Inquire directly on WhatsApp.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://wvhpzgyohtxzywhfvxsr.supabase.co">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --ink: #1f1b18;
@@ -197,6 +199,7 @@
       <div class="section-top">
         <div><div class="section-kicker">Cozyra Homes</div><h1>Find your space. Enjoy your stay.</h1><p class="section-sub">Discover stylish, comfortable and thoughtfully selected apartments for your next stay.</p></div>
       </div>
+      <p class="admin-status" id="site-status" role="status" hidden></p>
       <div class="listing-grid" id="listing-grid" aria-label="Available apartments">
         <a class="listing-card" href="#one-bedroom">
           <img class="listing-card-image" src="bnb-11.jpeg" alt="Living room in the one-bedroom apartment" loading="lazy">
@@ -364,14 +367,16 @@
       <button class="modal-close" type="button" aria-label="Close admin" onclick="closeAdmin()">×</button>
       <div id="admin-login">
         <div class="section-kicker">Cozyra Homes administration</div>
-        <h2 id="admin-title">Admin login</h2>
-        <div class="form-field full"><label for="admin-password">Password</label><input id="admin-password" type="password" autocomplete="current-password"></div>
-        <button class="whatsapp-submit" type="button" onclick="loginAdmin()">Open admin panel</button>
+        <h2 id="admin-title">Secure admin sign-in</h2>
+        <p class="modal-intro">We’ll send a sign-in link to the authorized admin email.</p>
+        <div class="form-field full"><label for="admin-email">Admin email</label><input id="admin-email" type="email" autocomplete="email" readonly></div>
+        <button class="whatsapp-submit" type="button" onclick="loginAdmin()">Send secure sign-in link</button>
         <p class="admin-status" id="login-status"></p>
       </div>
       <div id="admin-editor" hidden>
         <div class="section-kicker">Manage stays</div>
         <h2>Units and prices</h2>
+        <button class="admin-link" type="button" onclick="logoutAdmin()">Sign out</button>
         <div class="unit-list" id="admin-unit-list"></div>
         <form id="unit-form">
           <input type="hidden" id="unit-id">
@@ -415,8 +420,13 @@
 
   <script>
     const WHATSAPP_NUMBER = "254798326098";
-    const UNIT_STORAGE_KEY = "cozyra-homes-units";
-    const ADMIN_PASSWORD_HASH = "80bccbf36b89c3b9a221090f15a15888b5ff4e1361fc9dd97d879d80c68034ab";
+    const SUPABASE_URL = "https://wvhpzgyohtxzywhfvxsr.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_xW4HixOl1U-Q_9gC-Z9ylQ_rR3_9PlT";
+    const SUPABASE_BUCKET = "cozyra-photos";
+    const ADMIN_EMAIL = "cozyrahome@gmail.com";
+    const supabaseClient = window.supabase && window.supabase.createClient
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+      : null;
     const DEFAULT_UNITS = [
       { id: "one-bedroom", name: "One-bedroom apartment", location: "Westlands · Misty Springs", nightly: 8500, monthly: 180000, image: "bnb-11.jpeg", images: ["bnb-11.jpeg","bnb-10.jpeg","bnb-9.jpeg","bnb-8.jpeg","bnb-7.jpeg","bnb-6.jpeg","bnb-5.jpeg","bnb-4.jpeg","bnb-3.jpeg","bnb-2.jpeg","gym.jpeg","swimming.jpeg"] },
       { id: "two-bedroom", name: "Two-bedroom apartment", location: "Westlands", nightly: 13000, monthly: 0, image: "bnb-2br-01.jpeg", images: ["bnb-2br-01.jpeg","bnb-2br-02.jpeg","bnb-2br-03.jpeg","bnb-2br-04.jpeg","bnb-2br-05.jpeg","bnb-2br-06.jpeg","bnb-2br-07.jpeg","bnb-2br-08.jpeg","bnb-2br-09.jpeg","bnb-2br-10.jpeg"] },
@@ -480,63 +490,139 @@
     let draftImages = [];
     let viewerUnitId = "";
     let viewerImageIndex = 0;
-
-    function openUnitDatabase() {
-      return new Promise((resolve, reject) => {
-        if (!("indexedDB" in window)) {
-          reject(new Error("IndexedDB is unavailable."));
-          return;
-        }
-        const request = indexedDB.open("cozyra-homes", 1);
-        request.onupgradeneeded = () => {
-          const database = request.result;
-          if (!database.objectStoreNames.contains("content")) database.createObjectStore("content");
-        };
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-    }
+    let activeAdminSession = null;
+    let unitsChannel = null;
 
     async function loadUnits() {
+      if (!supabaseClient) throw new Error("Cloud service did not load. Check your internet connection and reload.");
+      const { data, error } = await supabaseClient
+        .from("units")
+        .select("id,name,location,nightly,monthly,image,images,sort_order")
+        .order("sort_order", { ascending: true })
+        .order("id", { ascending: true });
+      if (error) throw error;
+      return (data || []).map(normalizeUnit);
+    }
+
+    async function loadLegacyBrowserUnits() {
       try {
-        const database = await openUnitDatabase();
-        const saved = await new Promise((resolve, reject) => {
-          const transaction = database.transaction("content", "readonly");
-          const request = transaction.objectStore("content").get("units");
+        const request = indexedDB.open("cozyra-homes", 1);
+        const database = await new Promise((resolve, reject) => {
+          request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains("content")) request.result.createObjectStore("content");
+          };
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
+        const saved = await new Promise((resolve, reject) => {
+          const transaction = database.transaction("content", "readonly");
+          const getRequest = transaction.objectStore("content").get("units");
+          getRequest.onsuccess = () => resolve(getRequest.result);
+          getRequest.onerror = () => reject(getRequest.error);
+        });
         if (Array.isArray(saved) && saved.length) return saved.map(normalizeUnit);
-      } catch {
-        const saved = localStorage.getItem(UNIT_STORAGE_KEY);
-        if (saved) {
-          try {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed) && parsed.length) return parsed.map(normalizeUnit);
-          } catch {}
-        }
+      } catch (error) {
+        console.warn("No previous browser-based Cozyra data was available to migrate:", error);
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem("cozyra-homes-units"));
+        if (Array.isArray(saved) && saved.length) return saved.map(normalizeUnit);
+      } catch (error) {
+        console.warn("Could not read previous local Cozyra data:", error);
       }
       return DEFAULT_UNITS.map(normalizeUnit);
     }
 
-    async function saveUnits() {
+    async function refreshPublicUnits() {
       try {
-        const database = await openUnitDatabase();
-        await new Promise((resolve, reject) => {
-          const transaction = database.transaction("content", "readwrite");
-          transaction.objectStore("content").put(units, "units");
-          transaction.oncomplete = () => resolve();
-          transaction.onerror = () => reject(transaction.error);
-        });
-        return true;
-      } catch {
-        try {
-          localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(units));
-          return true;
-        } catch {
-          return false;
+        const remoteUnits = await loadUnits();
+        if (remoteUnits.length) {
+          units = remoteUnits;
+          renderListing();
+          syncExistingDetails();
         }
+        document.getElementById("site-status").hidden = true;
+      } catch (error) {
+        console.error("Could not load shared Cozyra listings:", error);
+        const status = document.getElementById("site-status");
+        status.textContent = "Showing saved listings may be temporarily unavailable. Please refresh shortly.";
+        status.hidden = false;
       }
+    }
+
+    function getStorageObjectPath(src) {
+      if (!src || src.startsWith("data:")) return null;
+      try {
+        const url = new URL(src, location.href);
+        const marker = `/storage/v1/object/public/${SUPABASE_BUCKET}/`;
+        const index = url.pathname.indexOf(marker);
+        return url.origin === new URL(SUPABASE_URL).origin && index >= 0
+          ? decodeURIComponent(url.pathname.slice(index + marker.length))
+          : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function uploadPendingImages(unit) {
+      const uploadedPaths = [];
+      const photos = [];
+      try {
+        for (const photo of unit.images) {
+          if (!photo.src.startsWith("data:")) {
+            photos.push(photo);
+            continue;
+          }
+          const response = await fetch(photo.src);
+          if (!response.ok) throw new Error("Could not prepare an uploaded photo.");
+          const blob = await response.blob();
+          const path = `${unit.id}/${crypto.randomUUID()}.jpg`;
+          const { error } = await supabaseClient.storage.from(SUPABASE_BUCKET).upload(path, blob, {
+            contentType: "image/jpeg",
+            cacheControl: "31536000",
+            upsert: false
+          });
+          if (error) throw error;
+          uploadedPaths.push(path);
+          const { data } = supabaseClient.storage.from(SUPABASE_BUCKET).getPublicUrl(path);
+          photos.push({ ...photo, src: data.publicUrl });
+        }
+      } catch (error) {
+        if (uploadedPaths.length) await supabaseClient.storage.from(SUPABASE_BUCKET).remove(uploadedPaths);
+        throw error;
+      }
+      return { photos, uploadedPaths };
+    }
+
+    async function saveUnitCloud(unit, previousUnit) {
+      if (!supabaseClient || !activeAdminSession) throw new Error("Sign in with the admin email before saving.");
+      const { photos, uploadedPaths } = await uploadPendingImages(unit);
+      const sortOrder = Math.max(0, units.findIndex((item) => item.id === unit.id));
+      const row = {
+        id: unit.id,
+        name: unit.name,
+        location: unit.location,
+        nightly: Number(unit.nightly),
+        monthly: Number(unit.monthly) || 0,
+        image: photos[0] ? photos[0].src : "",
+        images: photos,
+        sort_order: sortOrder
+      };
+      const { error } = await supabaseClient.from("units").upsert(row);
+      if (error) {
+        if (uploadedPaths.length) await supabaseClient.storage.from(SUPABASE_BUCKET).remove(uploadedPaths);
+        throw error;
+      }
+      const oldPaths = (previousUnit ? normalizeUnit(previousUnit).images : [])
+        .map((photo) => getStorageObjectPath(photo.src))
+        .filter(Boolean);
+      const keepPaths = new Set(photos.map((photo) => getStorageObjectPath(photo.src)).filter(Boolean));
+      const removedPaths = oldPaths.filter((path) => !keepPaths.has(path));
+      if (removedPaths.length) {
+        const { error: cleanupError } = await supabaseClient.storage.from(SUPABASE_BUCKET).remove(removedPaths);
+        if (cleanupError) console.error("Saved unit but could not remove old photos:", cleanupError);
+      }
+      return normalizeUnit({ ...unit, image: row.image, images: photos });
     }
 
     function formatKsh(value) {
@@ -563,15 +649,15 @@
         <a class="listing-card" href="${document.getElementById(unit.id) ? "#" + unit.id : "javascript:void(0)"}" ${document.getElementById(unit.id) ? "" : `onclick="openBooking('${unit.id}')"`}>
           <img class="listing-card-image" src="${escapeHtml(unit.image || (unit.images && unit.images[0] && unit.images[0].src) || "bnb-header.jpeg")}" alt="${escapeHtml(unit.name)}" loading="lazy" decoding="async">
           <div class="listing-card-content">
-            <p class="listing-card-title">${unit.name}</p>
-            <p class="listing-card-location">${unit.location}</p>
+            <p class="listing-card-title">${escapeHtml(unit.name)}</p>
+            <p class="listing-card-location">${escapeHtml(unit.location)}</p>
             <p class="listing-card-rate"><strong>KSh ${formatKsh(unit.nightly)}</strong> per night</p>
           </div>
         </a>
       `).join("");
 
       const propertySelect = document.getElementById("booking-property");
-      propertySelect.innerHTML = units.map((unit) => `<option value="${unit.id}">${unit.name} · ${unit.location}</option>`).join("");
+      propertySelect.innerHTML = units.map((unit) => `<option value="${escapeHtml(unit.id)}">${escapeHtml(unit.name)} · ${escapeHtml(unit.location)}</option>`).join("");
     }
 
     function renderUnitGallery(section, unit) {
@@ -637,16 +723,35 @@
     function renderAdminList() {
       document.getElementById("admin-unit-list").innerHTML = units.map((unit) => `
         <div class="unit-list-item">
-          <div><strong>${unit.name}</strong><br>${unit.location} · KSh ${formatKsh(unit.nightly)} nightly</div>
-          <button type="button" onclick="editUnit('${unit.id}')">Edit</button>
+          <div><strong>${escapeHtml(unit.name)}</strong><br>${escapeHtml(unit.location)} · KSh ${formatKsh(unit.nightly)} nightly</div>
+          <button type="button" onclick="editUnit('${escapeHtml(unit.id)}')">Edit</button>
         </div>
       `).join("");
     }
 
-    function openAdmin() {
+    async function openAdmin() {
       document.getElementById("admin-modal").classList.add("open");
       document.body.style.overflow = "hidden";
-      document.getElementById("admin-password").focus();
+      document.getElementById("admin-email").value = ADMIN_EMAIL;
+      if (!supabaseClient) {
+        document.getElementById("login-status").textContent = "Cloud sign-in did not load. Check your connection and reload.";
+        return;
+      }
+      try {
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
+        if (data.session && (data.session.user.email || "").toLowerCase() === ADMIN_EMAIL) {
+          await showAdminEditor(data.session);
+        } else if (data.session) {
+          await supabaseClient.auth.signOut();
+          document.getElementById("login-status").textContent = "That account is not authorized to manage Cozyra Homes.";
+        } else {
+          document.getElementById("admin-login").hidden = false;
+          document.getElementById("admin-editor").hidden = true;
+        }
+      } catch (error) {
+        document.getElementById("login-status").textContent = error.message || "Could not check admin sign-in.";
+      }
     }
 
     function closeAdmin() {
@@ -654,23 +759,68 @@
       document.body.style.overflow = "";
     }
 
-    async function sha256(value) {
-      const bytes = new TextEncoder().encode(value);
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    }
-
     async function loginAdmin() {
-      const password = document.getElementById("admin-password").value;
-      const hash = await sha256(password);
-      if (hash !== ADMIN_PASSWORD_HASH) {
-        document.getElementById("login-status").textContent = "Incorrect password.";
+      if (!supabaseClient) {
+        document.getElementById("login-status").textContent = "Cloud sign-in did not load. Check your connection and reload.";
         return;
       }
+      const button = document.querySelector("#admin-login .whatsapp-submit");
+      button.disabled = true;
+      document.getElementById("login-status").textContent = "Sending secure sign-in link...";
+      try {
+        const redirect = new URL(location.href);
+        redirect.search = "";
+        redirect.hash = "";
+        const { error } = await supabaseClient.auth.signInWithOtp({
+          email: ADMIN_EMAIL,
+          options: { emailRedirectTo: redirect.toString(), shouldCreateUser: true }
+        });
+        if (error) throw error;
+        document.getElementById("login-status").textContent = `A secure sign-in link has been sent to ${ADMIN_EMAIL}. Open it on this device, then select Admin.`;
+      } catch (error) {
+        document.getElementById("login-status").textContent = error.message || "Could not send the sign-in link.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function showAdminEditor(session) {
+      if (!session || (session.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+        throw new Error("This account is not authorized to manage Cozyra Homes.");
+      }
+      activeAdminSession = session;
       document.getElementById("admin-login").hidden = true;
       document.getElementById("admin-editor").hidden = false;
+      document.getElementById("admin-status").textContent = "Loading shared units...";
+      try {
+        const savedUnits = await loadUnits();
+        units = savedUnits.length ? savedUnits : await loadLegacyBrowserUnits();
+        if (!savedUnits.length) {
+          for (const unit of units) await saveUnitCloud(unit, null);
+        }
+        renderListing();
+        syncExistingDetails();
+        document.getElementById("admin-status").textContent = savedUnits.length
+          ? "Changes are shared with website visitors."
+          : "Default listings were added to shared storage.";
+      } catch (error) {
+        console.error("Could not load cloud admin data:", error);
+        document.getElementById("admin-status").textContent = `Cloud setup needs attention: ${error.message}`;
+      }
       renderAdminList();
       resetUnitForm();
+    }
+
+    async function logoutAdmin() {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        document.getElementById("admin-status").textContent = error.message;
+        return;
+      }
+      activeAdminSession = null;
+      document.getElementById("admin-editor").hidden = true;
+      document.getElementById("admin-login").hidden = false;
+      document.getElementById("login-status").textContent = "Signed out.";
     }
 
     function resetUnitForm() {
@@ -774,26 +924,32 @@
       if (!name || !location || nightly < 0) return;
       const images = draftImages.map((photo) => ({ ...photo, caption: photo.caption.trim() || "Unit interior" }));
       const image = images[0] ? images[0].src : "";
+      const previousUnit = idInput ? getUnit(idInput) : null;
+      const originalUnit = previousUnit ? normalizeUnit({ ...previousUnit, images: previousUnit.images.map((photo) => ({ ...photo })) }) : null;
+      let unit;
 
       if (idInput) {
-        const unit = getUnit(idInput);
-        Object.assign(unit, { name, location, nightly, monthly, image, images });
+        unit = Object.assign(previousUnit, { name, location, nightly, monthly, image, images });
       } else {
         const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString().slice(-5);
-        units.push({ id, name, location, nightly, monthly, image, images });
+        unit = { id, name, location, nightly, monthly, image, images };
+        units.push(unit);
       }
-      if (!(await saveUnits())) {
-        document.getElementById("admin-status").textContent = "Could not save in browser storage.";
+      document.getElementById("admin-status").textContent = "Saving changes for all visitors...";
+      try {
+        const savedUnit = await saveUnitCloud(unit, originalUnit);
+        units[units.findIndex((item) => item.id === savedUnit.id)] = savedUnit;
+      } catch (error) {
+        if (originalUnit) units[units.findIndex((item) => item.id === originalUnit.id)] = originalUnit;
+        else units = units.filter((item) => item.id !== unit.id);
+        document.getElementById("admin-status").textContent = error.message || "Could not save shared changes.";
         return;
       }
-      loadUnits().then((storedUnits) => {
-        units = storedUnits;
-        renderListing();
-        syncExistingDetails();
-      });
+      renderListing();
+      syncExistingDetails();
       renderAdminList();
       resetUnitForm();
-      document.getElementById("admin-status").textContent = "Saved in this browser.";
+      document.getElementById("admin-status").textContent = "Saved. Changes are now visible to all visitors.";
     });
 
     function exportBackup() {
@@ -814,22 +970,34 @@
         document.getElementById("admin-status").textContent = "Choose an existing unit before deleting.";
         return;
       }
+      if (units.length < 2) {
+        document.getElementById("admin-status").textContent = "Keep at least one unit listed on the website.";
+        return;
+      }
       if (!confirm("Delete this unit and its photos?")) return;
       const unitIndex = units.findIndex((unit) => unit.id === id);
       if (unitIndex < 0) return;
-      const removedUnit = units.splice(unitIndex, 1)[0];
-      if (!(await saveUnits())) {
-        units.splice(unitIndex, 0, removedUnit);
-        document.getElementById("admin-status").textContent = "Could not save the deletion.";
+      const removedUnit = units[unitIndex];
+      document.getElementById("admin-status").textContent = "Removing shared unit...";
+      const { error } = await supabaseClient.from("units").delete().eq("id", id);
+      if (error) {
+        document.getElementById("admin-status").textContent = error.message || "Could not delete the shared unit.";
         return;
       }
+      const imagePaths = normalizeUnit(removedUnit).images.map((photo) => getStorageObjectPath(photo.src)).filter(Boolean);
+      if (imagePaths.length) {
+        const { error: imageError } = await supabaseClient.storage.from(SUPABASE_BUCKET).remove(imagePaths);
+        if (imageError) console.error("Unit deleted, but some stored photos could not be removed:", imageError);
+      }
+      units.splice(unitIndex, 1);
+      await Promise.all(units.map((unit, index) => supabaseClient.from("units").update({ sort_order: index }).eq("id", unit.id)));
       const section = document.querySelector(`[data-unit-id="${id}"]`);
       if (section) section.remove();
       renderListing();
       renderAdminList();
       resetUnitForm();
       syncExistingDetails();
-      document.getElementById("admin-status").textContent = "Unit deleted.";
+      document.getElementById("admin-status").textContent = "Unit deleted for all visitors.";
     }
 
     document.getElementById("backup-file").addEventListener("change", async (event) => {
@@ -838,7 +1006,7 @@
       try {
         const backup = JSON.parse(await file.text());
         if (!Array.isArray(backup.units) || !backup.units.length) throw new Error("Invalid backup.");
-        units = backup.units.map((unit) => normalizeUnit({
+        const restoredUnits = backup.units.map((unit) => normalizeUnit({
           id: String(unit.id || "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80),
           name: String(unit.name || "").slice(0, 120),
           location: String(unit.location || "").slice(0, 180),
@@ -847,17 +1015,41 @@
           image: String(unit.image || ""),
           images: Array.isArray(unit.images) ? unit.images.map((photo) => typeof photo === "string" ? photo : ({ src: String(photo.src || ""), caption: String(photo.caption || "") })) : []
         })).filter((unit) => unit.id && unit.name);
-        if (!(await saveUnits())) throw new Error("Could not restore into browser storage.");
+        const existingUnits = await loadUnits();
+        units = restoredUnits;
+        for (const unit of restoredUnits) {
+          await saveUnitCloud(unit, existingUnits.find((existing) => existing.id === unit.id) || null);
+        }
+        for (const existing of existingUnits) {
+          if (restoredUnits.some((unit) => unit.id === existing.id)) continue;
+          const { error } = await supabaseClient.from("units").delete().eq("id", existing.id);
+          if (error) throw error;
+          const paths = normalizeUnit(existing).images.map((photo) => getStorageObjectPath(photo.src)).filter(Boolean);
+          if (paths.length) await supabaseClient.storage.from(SUPABASE_BUCKET).remove(paths);
+        }
+        units = await loadUnits();
         renderListing();
         syncExistingDetails();
         renderAdminList();
         resetUnitForm();
-        document.getElementById("admin-status").textContent = "Backup restored.";
+        document.getElementById("admin-status").textContent = "Backup restored to shared storage.";
       } catch (error) {
         document.getElementById("admin-status").textContent = error.message || "Could not restore backup.";
       }
       event.target.value = "";
     });
+
+    function watchSharedUnits() {
+      if (!supabaseClient) return;
+      unitsChannel = supabaseClient
+        .channel("cozyra-public-units")
+        .on("postgres_changes", { event: "*", schema: "public", table: "units" }, () => {
+          if (document.visibilityState === "visible") refreshPublicUnits();
+        })
+        .subscribe((status) => {
+          if (status === "CHANNEL_ERROR") console.error("Live listing updates are unavailable; visitors can still reload to get current listings.");
+        });
+    }
 
     function updatePhotoViewer() {
       const unit = getUnit(viewerUnitId);
@@ -894,7 +1086,7 @@
     function updateBookingStay(propertyId) {
       const stay = getUnit(propertyId);
       document.getElementById("booking-property").value = propertyId in units.reduce((result, unit) => (result[unit.id] = true, result), {}) ? propertyId : units[0].id;
-      document.getElementById("modal-stay").innerHTML = `${stay.name}<small>${unitRates(stay)}</small>`;
+      document.getElementById("modal-stay").innerHTML = `${escapeHtml(stay.name)}<small>${escapeHtml(unitRates(stay))}</small>`;
     }
 
     function openBooking(propertyId = units[0].id) {
@@ -963,6 +1155,8 @@
     renderListing();
     syncExistingDetails();
     document.getElementById("year").textContent = new Date().getFullYear();
+    refreshPublicUnits();
+    watchSharedUnits();
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }

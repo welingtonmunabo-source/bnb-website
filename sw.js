@@ -1,4 +1,4 @@
-const CACHE_NAME = "cozyra-homes-v4";
+const CACHE_NAME = "cozyra-homes-v6";
 const CORE_ASSETS = [
   "./",
   "./index.html",
