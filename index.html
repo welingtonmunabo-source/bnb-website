@@ -123,6 +123,9 @@
     .image-order-item span { color: var(--muted); font-size: 9px; }
     .image-order-actions { display: flex; gap: 3px; }
     .image-order-actions button { border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink); width: 27px; height: 27px; padding: 0; }
+    .backup-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .backup-actions button { border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); padding: 9px 6px; font-size: 10px; }
+    .backup-actions .danger { color: #9a352b; }
 
     @media (max-width: 850px) {
       .property-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -370,6 +373,12 @@
             <button type="button" onclick="resetUnitForm()">Clear</button>
             <button class="admin-save" type="submit">Save unit</button>
           </div>
+          <div class="backup-actions">
+            <button type="button" onclick="exportBackup()">Download backup</button>
+            <button type="button" onclick="document.getElementById('backup-file').click()">Restore backup</button>
+            <button class="danger" type="button" onclick="removeCurrentUnit()">Delete this unit</button>
+          </div>
+          <input id="backup-file" type="file" accept="application/json" hidden>
           <p class="admin-status" id="admin-status"></p>
         </form>
       </div>
@@ -385,31 +394,64 @@
       { id: "two-bedroom", name: "Two-bedroom apartment", location: "Westlands", nightly: 13000, monthly: 0, image: "bnb-2br-01.jpeg", images: ["bnb-2br-01.jpeg","bnb-2br-02.jpeg","bnb-2br-03.jpeg","bnb-2br-04.jpeg","bnb-2br-05.jpeg","bnb-2br-06.jpeg","bnb-2br-07.jpeg","bnb-2br-08.jpeg","bnb-2br-09.jpeg","bnb-2br-10.jpeg"] },
       { id: "three-bedroom", name: "Three-bedroom apartment", location: "Westlands", nightly: 13500, monthly: 0, image: "bnb-3br-01.jpeg", images: ["bnb-3br-01.jpeg","bnb-3br-02.jpeg","bnb-3br-03.jpeg","bnb-3br-04.jpeg","bnb-3br-05.jpeg","bnb-3br-06.jpeg","bnb-3br-07.jpeg","bnb-3br-08.jpeg","bnb-3br-09.jpeg"] }
     ];
-    let units = loadUnits();
+    let units = DEFAULT_UNITS;
     let draftImages = [];
 
-    function loadUnits() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(UNIT_STORAGE_KEY));
-        if (Array.isArray(saved) && saved.length) {
-          return saved.map((unit) => ({
-            ...unit,
-            image: unit.image || (Array.isArray(unit.images) ? unit.images[0] : ""),
-            images: Array.isArray(unit.images) && unit.images.length ? unit.images : (unit.image ? [unit.image] : [])
-          }));
+    function openUnitDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          reject(new Error("IndexedDB is unavailable."));
+          return;
         }
-        return DEFAULT_UNITS;
-      } catch {
-        return DEFAULT_UNITS;
-      }
+        const request = indexedDB.open("cozyra-homes", 1);
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains("content")) database.createObjectStore("content");
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
     }
 
-    function saveUnits() {
+    async function loadUnits() {
       try {
-        localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(units));
+        const database = await openUnitDatabase();
+        const saved = await new Promise((resolve, reject) => {
+          const transaction = database.transaction("content", "readonly");
+          const request = transaction.objectStore("content").get("units");
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch {
+        const saved = localStorage.getItem(UNIT_STORAGE_KEY);
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+          } catch {}
+        }
+      }
+      return DEFAULT_UNITS;
+    }
+
+    async function saveUnits() {
+      try {
+        const database = await openUnitDatabase();
+        await new Promise((resolve, reject) => {
+          const transaction = database.transaction("content", "readwrite");
+          transaction.objectStore("content").put(units, "units");
+          transaction.oncomplete = () => resolve();
+          transaction.onerror = () => reject(transaction.error);
+        });
         return true;
       } catch {
-        return false;
+        try {
+          localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(units));
+          return true;
+        } catch {
+          return false;
+        }
       }
     }
 
@@ -435,7 +477,7 @@
       const grid = document.getElementById("listing-grid");
       grid.innerHTML = units.map((unit) => `
         <a class="listing-card" href="${document.getElementById(unit.id) ? "#" + unit.id : "javascript:void(0)"}" ${document.getElementById(unit.id) ? "" : `onclick="openBooking('${unit.id}')"`}>
-          <img class="listing-card-image" src="${escapeHtml(unit.image || (unit.images && unit.images[0]) || "bnb-header.jpeg")}" alt="${escapeHtml(unit.name)}" loading="lazy">
+          <img class="listing-card-image" src="${escapeHtml(unit.image || (unit.images && unit.images[0]) || "bnb-header.jpeg")}" alt="${escapeHtml(unit.name)}" loading="lazy" decoding="async">
           <div class="listing-card-content">
             <p class="listing-card-title">${unit.name}</p>
             <p class="listing-card-location">${unit.location}</p>
@@ -459,14 +501,14 @@
       gallery.setAttribute("aria-label", `Photos of ${unit.name}`);
       gallery.innerHTML = images.map((src, index) => `
         <figure class="property-photo">
-          <img src="${escapeHtml(src)}" alt="${escapeHtml(unit.name)} photo ${index + 1}" loading="lazy">
+          <img src="${escapeHtml(src)}" alt="${escapeHtml(unit.name)} photo ${index + 1}" loading="lazy" decoding="async">
           <figcaption>Photo ${index + 1}</figcaption>
         </figure>
       `).join("");
     }
 
     function ensureUnitSection(unit) {
-      let section = document.querySelector(`[data-unit-id="${CSS.escape(unit.id)}"]`);
+      let section = document.querySelector(`[data-unit-id="${escapeHtml(unit.id)}"]`);
       if (section) return section;
       section = document.createElement("section");
       section.className = "section wrap";
@@ -626,10 +668,6 @@
       status.textContent = "Preparing photos...";
       try {
         for (const file of files) {
-          if (draftImages.length >= 12) {
-            status.textContent = "A unit can have up to 12 photos.";
-            break;
-          }
           draftImages.push(await resizeImage(file));
         }
         renderImageOrder();
@@ -640,7 +678,7 @@
       event.target.value = "";
     });
 
-    document.getElementById("unit-form").addEventListener("submit", (event) => {
+    document.getElementById("unit-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const idInput = document.getElementById("unit-id").value;
       const name = document.getElementById("unit-name").value.trim();
@@ -658,15 +696,81 @@
         const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString().slice(-5);
         units.push({ id, name, location, nightly, monthly, image, images });
       }
-      if (!saveUnits()) {
-        document.getElementById("admin-status").textContent = "Could not save: too many or very large photos. Remove some photos and try again.";
+      if (!(await saveUnits())) {
+        document.getElementById("admin-status").textContent = "Could not save in browser storage.";
         return;
       }
-      renderListing();
-      syncExistingDetails();
+      loadUnits().then((storedUnits) => {
+        units = storedUnits;
+        renderListing();
+        syncExistingDetails();
+      });
       renderAdminList();
       resetUnitForm();
       document.getElementById("admin-status").textContent = "Saved in this browser.";
+    });
+
+    function exportBackup() {
+      const payload = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), units }, null, 2);
+      const url = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `cozyra-homes-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function removeCurrentUnit() {
+      const id = document.getElementById("unit-id").value;
+      if (!id) {
+        document.getElementById("admin-status").textContent = "Choose an existing unit before deleting.";
+        return;
+      }
+      if (!confirm("Delete this unit and its photos?")) return;
+      const unitIndex = units.findIndex((unit) => unit.id === id);
+      if (unitIndex < 0) return;
+      const removedUnit = units.splice(unitIndex, 1)[0];
+      if (!(await saveUnits())) {
+        units.splice(unitIndex, 0, removedUnit);
+        document.getElementById("admin-status").textContent = "Could not save the deletion.";
+        return;
+      }
+      const section = document.querySelector(`[data-unit-id="${id}"]`);
+      if (section) section.remove();
+      renderListing();
+      renderAdminList();
+      resetUnitForm();
+      syncExistingDetails();
+      document.getElementById("admin-status").textContent = "Unit deleted.";
+    }
+
+    document.getElementById("backup-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const backup = JSON.parse(await file.text());
+        if (!Array.isArray(backup.units) || !backup.units.length) throw new Error("Invalid backup.");
+        units = backup.units.map((unit) => ({
+          id: String(unit.id || "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80),
+          name: String(unit.name || "").slice(0, 120),
+          location: String(unit.location || "").slice(0, 180),
+          nightly: Math.max(0, Number(unit.nightly) || 0),
+          monthly: Math.max(0, Number(unit.monthly) || 0),
+          image: String(unit.image || ""),
+          images: Array.isArray(unit.images) ? unit.images.map((src) => String(src)) : []
+        })).filter((unit) => unit.id && unit.name);
+        if (!(await saveUnits())) throw new Error("Could not restore into browser storage.");
+        renderListing();
+        syncExistingDetails();
+        renderAdminList();
+        resetUnitForm();
+        document.getElementById("admin-status").textContent = "Backup restored.";
+      } catch (error) {
+        document.getElementById("admin-status").textContent = error.message || "Could not restore backup.";
+      }
+      event.target.value = "";
     });
 
     function updateBookingStay(propertyId) {
@@ -735,6 +839,9 @@
     renderListing();
     syncExistingDetails();
     document.getElementById("year").textContent = new Date().getFullYear();
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
   </script>
 </body>
 </html>
