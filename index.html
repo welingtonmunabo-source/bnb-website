@@ -78,6 +78,20 @@
     .property-photo img { display: block; width: 100%; aspect-ratio: 1.2 / 1; object-fit: cover; transition: transform .45s; }
     .property-photo:hover img { transform: scale(1.035); }
     .property-photo figcaption { padding: 9px 10px 11px; color: var(--muted); font-size: 11px; }
+    .photo-view-button { display: block; width: 100%; border: 0; padding: 0; background: transparent; text-align: left; }
+    .photo-view-button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    .photo-view-button img { cursor: zoom-in; }
+    .photo-viewer { display: none; position: fixed; inset: 0; z-index: 80; background: rgba(15, 12, 10, .94); align-items: center; justify-content: center; padding: 64px 76px; }
+    .photo-viewer.open { display: flex; }
+    .photo-viewer-content { width: min(1200px, 100%); height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+    .photo-viewer img { display: block; max-width: 100%; max-height: calc(100% - 40px); object-fit: contain; }
+    .photo-viewer-caption { color: #fff; font-size: 15px; text-align: center; }
+    .photo-viewer-close, .photo-viewer-nav { position: absolute; border: 0; background: rgba(255,255,255,.14); color: #fff; border-radius: 50%; width: 44px; height: 44px; font-size: 25px; }
+    .photo-viewer-close { top: 16px; right: 18px; }
+    .photo-viewer-nav.previous { left: 18px; top: 50%; }
+    .photo-viewer-nav.next { right: 18px; top: 50%; }
+    .image-order-item { grid-template-columns: 58px minmax(0, 1fr) auto; }
+    .image-caption-input { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 7px; color: var(--ink); font-size: 11px; }
 
     .host-banner { padding: 0 0 75px; }
     .host-panel { background: var(--canvas); border-radius: 8px; display: grid; grid-template-columns: 1fr; overflow: hidden; }
@@ -152,6 +166,9 @@
       .footer-inner { flex-direction: column; text-align: center; }
       .footer-links { gap: 14px; }
       .modal { padding: 23px 18px; }
+      .photo-viewer { padding: 58px 12px; }
+      .photo-viewer-nav.previous { left: 8px; }
+      .photo-viewer-nav.next { right: 8px; }
     }
   </style>
 </head>
@@ -366,6 +383,7 @@
             <div class="form-field full">
               <label for="unit-images">Add photos</label>
               <input id="unit-images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+              <span class="privacy-note">Captions are suggested from the filename and can be edited before saving.</span>
               <div class="image-order-list" id="image-order-list"></div>
             </div>
           </div>
@@ -385,6 +403,16 @@
     </div>
   </div>
 
+  <div class="photo-viewer" id="photo-viewer" role="dialog" aria-modal="true" aria-label="Expanded property photo">
+    <button class="photo-viewer-close" type="button" aria-label="Close photo" onclick="closePhotoViewer()">×</button>
+    <button class="photo-viewer-nav previous" type="button" aria-label="Previous photo" onclick="changeViewerPhoto(-1)">‹</button>
+    <div class="photo-viewer-content">
+      <img id="photo-viewer-image" alt="">
+      <div class="photo-viewer-caption" id="photo-viewer-caption"></div>
+    </div>
+    <button class="photo-viewer-nav next" type="button" aria-label="Next photo" onclick="changeViewerPhoto(1)">›</button>
+  </div>
+
   <script>
     const WHATSAPP_NUMBER = "254798326098";
     const UNIT_STORAGE_KEY = "cozyra-homes-units";
@@ -394,8 +422,64 @@
       { id: "two-bedroom", name: "Two-bedroom apartment", location: "Westlands", nightly: 13000, monthly: 0, image: "bnb-2br-01.jpeg", images: ["bnb-2br-01.jpeg","bnb-2br-02.jpeg","bnb-2br-03.jpeg","bnb-2br-04.jpeg","bnb-2br-05.jpeg","bnb-2br-06.jpeg","bnb-2br-07.jpeg","bnb-2br-08.jpeg","bnb-2br-09.jpeg","bnb-2br-10.jpeg"] },
       { id: "three-bedroom", name: "Three-bedroom apartment", location: "Westlands", nightly: 13500, monthly: 0, image: "bnb-3br-01.jpeg", images: ["bnb-3br-01.jpeg","bnb-3br-02.jpeg","bnb-3br-03.jpeg","bnb-3br-04.jpeg","bnb-3br-05.jpeg","bnb-3br-06.jpeg","bnb-3br-07.jpeg","bnb-3br-08.jpeg","bnb-3br-09.jpeg"] }
     ];
-    let units = DEFAULT_UNITS;
+    const DEFAULT_IMAGE_CAPTIONS = {
+      "bnb-11.jpeg": "Relaxing living room",
+      "bnb-10.jpeg": "Open-plan lounge",
+      "bnb-9.jpeg": "Dining and kitchen",
+      "bnb-8.jpeg": "Fully equipped kitchen",
+      "bnb-7.jpeg": "Living and dining area",
+      "bnb-6.jpeg": "Comfortable lounge",
+      "bnb-5.jpeg": "Apartment interior",
+      "bnb-4.jpeg": "Landscaped grounds",
+      "bnb-3.jpeg": "Balcony at sunset",
+      "bnb-2.jpeg": "Guest bedroom",
+      "gym.jpeg": "Residents' gym",
+      "swimming.jpeg": "Rooftop swimming pool",
+      "bnb-2br-01.jpeg": "Living and dining area",
+      "bnb-2br-02.jpeg": "Bedroom with decorative wall art",
+      "bnb-2br-03.jpeg": "Bright apartment landing",
+      "bnb-2br-04.jpeg": "Apartment entryway",
+      "bnb-2br-05.jpeg": "Modern fitted kitchen",
+      "bnb-2br-06.jpeg": "Comfortable bedroom",
+      "bnb-2br-07.jpeg": "Open-plan living space",
+      "bnb-2br-08.jpeg": "Private balcony",
+      "bnb-2br-09.jpeg": "King-size bedroom",
+      "bnb-2br-10.jpeg": "Rooftop swimming pool",
+      "bnb-3br-01.jpeg": "Spacious living room",
+      "bnb-3br-02.jpeg": "Dining and living area",
+      "bnb-3br-03.jpeg": "Private balcony",
+      "bnb-3br-04.jpeg": "Outdoor swimming pool",
+      "bnb-3br-05.jpeg": "Residents' fitness room",
+      "bnb-3br-06.jpeg": "Fully equipped gym",
+      "bnb-3br-07.jpeg": "Rooftop dining terrace",
+      "bnb-3br-08.jpeg": "Westlands city views",
+      "bnb-3br-09.jpeg": "Residents' pool"
+    };
+    function imageCaptionFromFilename(filename) {
+      const base = String(filename || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+      const meaningful = base.replace(/^\d+[-_ ]*/, "").replace(/^(bnb|img|dsc)[-_ ]*/i, "").replace(/\d{3,}/g, "").replace(/[-_]+/g, " ").trim();
+      const caption = meaningful.replace(/\b\w/g, (letter) => letter.toUpperCase());
+      return caption || "Unit interior";
+    }
+
+    function normalizeUnit(unit) {
+      const images = (Array.isArray(unit.images) ? unit.images : (unit.image ? [unit.image] : [])).map((photo) => {
+        const src = typeof photo === "string" ? photo : photo.src;
+        const filename = String(src || "").startsWith("data:") ? "" : String(src || "").split(/[\\/]/).pop();
+        return {
+          src,
+          caption: typeof photo === "object" && photo.caption
+            ? String(photo.caption)
+            : (DEFAULT_IMAGE_CAPTIONS[filename] || imageCaptionFromFilename(filename))
+        };
+      }).filter((photo) => photo.src);
+      return { ...unit, images, image: unit.image || (images[0] && images[0].src) || "" };
+    }
+
+    let units = DEFAULT_UNITS.map(normalizeUnit);
     let draftImages = [];
+    let viewerUnitId = "";
+    let viewerImageIndex = 0;
 
     function openUnitDatabase() {
       return new Promise((resolve, reject) => {
@@ -422,17 +506,17 @@
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
-        if (Array.isArray(saved) && saved.length) return saved;
+        if (Array.isArray(saved) && saved.length) return saved.map(normalizeUnit);
       } catch {
         const saved = localStorage.getItem(UNIT_STORAGE_KEY);
         if (saved) {
           try {
             const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed) && parsed.length) return parsed;
+            if (Array.isArray(parsed) && parsed.length) return parsed.map(normalizeUnit);
           } catch {}
         }
       }
-      return DEFAULT_UNITS;
+      return DEFAULT_UNITS.map(normalizeUnit);
     }
 
     async function saveUnits() {
@@ -477,7 +561,7 @@
       const grid = document.getElementById("listing-grid");
       grid.innerHTML = units.map((unit) => `
         <a class="listing-card" href="${document.getElementById(unit.id) ? "#" + unit.id : "javascript:void(0)"}" ${document.getElementById(unit.id) ? "" : `onclick="openBooking('${unit.id}')"`}>
-          <img class="listing-card-image" src="${escapeHtml(unit.image || (unit.images && unit.images[0]) || "bnb-header.jpeg")}" alt="${escapeHtml(unit.name)}" loading="lazy" decoding="async">
+          <img class="listing-card-image" src="${escapeHtml(unit.image || (unit.images && unit.images[0] && unit.images[0].src) || "bnb-header.jpeg")}" alt="${escapeHtml(unit.name)}" loading="lazy" decoding="async">
           <div class="listing-card-content">
             <p class="listing-card-title">${unit.name}</p>
             <p class="listing-card-location">${unit.location}</p>
@@ -497,12 +581,14 @@
         gallery.className = "property-gallery";
         section.appendChild(gallery);
       }
-      const images = unit.images && unit.images.length ? unit.images : (unit.image ? [unit.image] : ["bnb-header.jpeg"]);
+      const images = unit.images && unit.images.length ? unit.images : [{ src: unit.image || "bnb-header.jpeg", caption: unit.name }];
       gallery.setAttribute("aria-label", `Photos of ${unit.name}`);
-      gallery.innerHTML = images.map((src, index) => `
+      gallery.innerHTML = images.map((photo, index) => `
         <figure class="property-photo">
-          <img src="${escapeHtml(src)}" alt="${escapeHtml(unit.name)} photo ${index + 1}" loading="lazy" decoding="async">
-          <figcaption>Photo ${index + 1}</figcaption>
+          <button class="photo-view-button" type="button" aria-label="View ${escapeHtml(photo.caption)} larger" onclick="openPhotoViewer('${escapeHtml(unit.id)}', ${index})">
+            <img src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.caption)}" loading="lazy" decoding="async">
+          </button>
+          <figcaption>${escapeHtml(photo.caption)}</figcaption>
         </figure>
       `).join("");
     }
@@ -596,10 +682,10 @@
 
     function renderImageOrder() {
       const list = document.getElementById("image-order-list");
-      list.innerHTML = draftImages.map((src, index) => `
+      list.innerHTML = draftImages.map((photo, index) => `
         <div class="image-order-item">
-          <img src="${escapeHtml(src)}" alt="Selected photo ${index + 1}">
-          <span>${index === 0 ? "Cover photo" : `Photo ${index + 1}`}</span>
+          <img src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.caption)}">
+          <input class="image-caption-input" aria-label="Photo caption" value="${escapeHtml(photo.caption)}" oninput="draftImages[${index}].caption = this.value">
           <div class="image-order-actions">
             <button type="button" title="Move earlier" onclick="moveImage(${index}, -1)" ${index === 0 ? "disabled" : ""}>↑</button>
             <button type="button" title="Move later" onclick="moveImage(${index}, 1)" ${index === draftImages.length - 1 ? "disabled" : ""}>↓</button>
@@ -657,7 +743,7 @@
       document.getElementById("unit-location").value = unit.location;
       document.getElementById("unit-nightly").value = unit.nightly;
       document.getElementById("unit-monthly").value = unit.monthly || "";
-      draftImages = [...(unit.images && unit.images.length ? unit.images : (unit.image ? [unit.image] : []))];
+      draftImages = normalizeUnit(unit).images.map((photo) => ({ ...photo }));
       renderImageOrder();
     }
 
@@ -668,7 +754,7 @@
       status.textContent = "Preparing photos...";
       try {
         for (const file of files) {
-          draftImages.push(await resizeImage(file));
+          draftImages.push({ src: await resizeImage(file), caption: imageCaptionFromFilename(file.name) });
         }
         renderImageOrder();
         status.textContent = "Photos added. Use the arrows to arrange them.";
@@ -686,8 +772,8 @@
       const nightly = Number(document.getElementById("unit-nightly").value);
       const monthly = Number(document.getElementById("unit-monthly").value || 0);
       if (!name || !location || nightly < 0) return;
-      const images = [...draftImages];
-      const image = images[0] || "";
+      const images = draftImages.map((photo) => ({ ...photo, caption: photo.caption.trim() || "Unit interior" }));
+      const image = images[0] ? images[0].src : "";
 
       if (idInput) {
         const unit = getUnit(idInput);
@@ -752,14 +838,14 @@
       try {
         const backup = JSON.parse(await file.text());
         if (!Array.isArray(backup.units) || !backup.units.length) throw new Error("Invalid backup.");
-        units = backup.units.map((unit) => ({
+        units = backup.units.map((unit) => normalizeUnit({
           id: String(unit.id || "").replace(/[^a-z0-9-]/gi, "-").slice(0, 80),
           name: String(unit.name || "").slice(0, 120),
           location: String(unit.location || "").slice(0, 180),
           nightly: Math.max(0, Number(unit.nightly) || 0),
           monthly: Math.max(0, Number(unit.monthly) || 0),
           image: String(unit.image || ""),
-          images: Array.isArray(unit.images) ? unit.images.map((src) => String(src)) : []
+          images: Array.isArray(unit.images) ? unit.images.map((photo) => typeof photo === "string" ? photo : ({ src: String(photo.src || ""), caption: String(photo.caption || "") })) : []
         })).filter((unit) => unit.id && unit.name);
         if (!(await saveUnits())) throw new Error("Could not restore into browser storage.");
         renderListing();
@@ -772,6 +858,38 @@
       }
       event.target.value = "";
     });
+
+    function updatePhotoViewer() {
+      const unit = getUnit(viewerUnitId);
+      if (!unit || !unit.images.length) return;
+      const photo = unit.images[viewerImageIndex];
+      document.getElementById("photo-viewer-image").src = photo.src;
+      document.getElementById("photo-viewer-image").alt = photo.caption;
+      document.getElementById("photo-viewer-caption").textContent = photo.caption;
+      const multiple = unit.images.length > 1;
+      document.querySelectorAll(".photo-viewer-nav").forEach((button) => { button.hidden = !multiple; });
+    }
+
+    function openPhotoViewer(unitId, imageIndex) {
+      viewerUnitId = unitId;
+      viewerImageIndex = imageIndex;
+      updatePhotoViewer();
+      document.getElementById("photo-viewer").classList.add("open");
+      document.body.style.overflow = "hidden";
+      document.querySelector(".photo-viewer-close").focus();
+    }
+
+    function closePhotoViewer() {
+      document.getElementById("photo-viewer").classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    function changeViewerPhoto(direction) {
+      const unit = getUnit(viewerUnitId);
+      if (!unit || !unit.images.length) return;
+      viewerImageIndex = (viewerImageIndex + direction + unit.images.length) % unit.images.length;
+      updatePhotoViewer();
+    }
 
     function updateBookingStay(propertyId) {
       const stay = getUnit(propertyId);
@@ -826,11 +944,17 @@
     document.getElementById("admin-modal").addEventListener("click", (event) => {
       if (event.target.id === "admin-modal") closeAdmin();
     });
+    document.getElementById("photo-viewer").addEventListener("click", (event) => {
+      if (event.target.id === "photo-viewer") closePhotoViewer();
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         closeBooking();
         closeAdmin();
+        closePhotoViewer();
       }
+      if (document.getElementById("photo-viewer").classList.contains("open") && event.key === "ArrowRight") changeViewerPhoto(1);
+      if (document.getElementById("photo-viewer").classList.contains("open") && event.key === "ArrowLeft") changeViewerPhoto(-1);
     });
     document.querySelectorAll("[data-whatsapp-link]").forEach((link) => {
       link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I'd like to ask about availability at Cozyra Homes.")}`;
