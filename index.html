@@ -107,6 +107,22 @@
     .whatsapp-submit { border: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 9px; padding: 13px; border-radius: 30px; color: var(--paper); background: var(--green); font-weight: 600; font-size: 12px; margin-top: 2px; }
     .whatsapp-submit:hover { background: var(--green-dark); }
     .privacy-note { color: var(--muted); font-size: 9px; line-height: 1.5; text-align: center; margin: 11px 0 0; }
+    .admin-link { border: 0; background: transparent; color: var(--muted); padding: 0; font-size: 10px; }
+    .admin-link:hover { color: var(--green); }
+    .admin-modal { width: min(620px, 100%); }
+    .admin-actions { display: flex; gap: 10px; margin-top: 10px; }
+    .admin-actions button { flex: 1; border: 1px solid var(--line); border-radius: 30px; background: var(--paper); color: var(--ink); padding: 11px; font-size: 12px; }
+    .admin-actions .admin-save { border-color: var(--green); background: var(--green); color: var(--paper); }
+    .unit-list { display: grid; gap: 8px; margin: 14px 0; max-height: 220px; overflow-y: auto; }
+    .unit-list-item { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; font-size: 11px; }
+    .unit-list-item button { border: 0; background: transparent; color: #9a352b; font-size: 11px; }
+    .admin-status { min-height: 18px; color: var(--muted); font-size: 10px; margin: 8px 0 0; }
+    .image-order-list { display: grid; gap: 8px; margin-top: 8px; }
+    .image-order-item { display: grid; grid-template-columns: 58px 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+    .image-order-item img { width: 58px; height: 48px; object-fit: cover; border-radius: 4px; }
+    .image-order-item span { color: var(--muted); font-size: 9px; }
+    .image-order-actions { display: flex; gap: 3px; }
+    .image-order-actions button { border: 1px solid var(--line); border-radius: 4px; background: var(--paper); color: var(--ink); width: 27px; height: 27px; padding: 0; }
 
     @media (max-width: 850px) {
       .property-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -161,7 +177,7 @@
       <div class="section-top">
         <div><div class="section-kicker">Cozyra Homes</div><h1>Find your space. Enjoy your stay.</h1><p class="section-sub">Discover stylish, comfortable and thoughtfully selected apartments for your next stay.</p></div>
       </div>
-      <div class="listing-grid" aria-label="Available apartments">
+      <div class="listing-grid" id="listing-grid" aria-label="Available apartments">
         <a class="listing-card" href="#one-bedroom">
           <img class="listing-card-image" src="bnb-11.jpeg" alt="Living room in the one-bedroom apartment" loading="lazy">
           <div class="listing-card-content">
@@ -189,7 +205,7 @@
       </div>
     </section>
 
-    <section class="section wrap" id="one-bedroom">
+    <section class="section wrap" id="one-bedroom" data-unit-id="one-bedroom">
       <div class="section-top">
         <div><div class="section-kicker">Cozyra Homes</div><h2>One-bedroom stay</h2><p class="section-sub">Westlands · Misty Springs</p></div>
       </div>
@@ -221,7 +237,7 @@
       </div>
     </section>
 
-    <section class="section wrap" id="two-bedroom">
+    <section class="section wrap" id="two-bedroom" data-unit-id="two-bedroom">
       <div class="section-top">
         <div>
           <div class="section-kicker">Cozyra Homes</div>
@@ -254,7 +270,7 @@
       </div>
     </section>
 
-    <section class="section wrap" id="three-bedroom">
+    <section class="section wrap" id="three-bedroom" data-unit-id="three-bedroom">
       <div class="section-top">
         <div>
           <div class="section-kicker">Cozyra Homes</div>
@@ -297,7 +313,7 @@
     <div class="footer-inner wrap">
       <a class="brand" href="#" aria-label="Cozyra Homes home"><img class="brand-logo" src="cozyra-logo.jpeg" alt="Cozyra Homes — Stays, Comfort, Experiences"></a>
       <span>Thoughtfully curated stays, made to feel like home</span>
-      <div class="footer-links"><a href="#stays">Find a stay</a><a href="#host">Plan your stay</a><a data-whatsapp-link href="https://wa.me/254798326098" target="_blank" rel="noopener noreferrer">WhatsApp</a></div>
+      <div class="footer-links"><a href="#stays">Find a stay</a><a href="#host">Plan your stay</a><a data-whatsapp-link href="https://wa.me/254798326098" target="_blank" rel="noopener noreferrer">WhatsApp</a><button class="admin-link" type="button" onclick="openAdmin()">Admin</button></div>
       <span>© <span id="year"></span> Cozyra Homes</span>
     </div>
   </footer>
@@ -323,42 +339,343 @@
     </div>
   </div>
 
-  <script>
-    // Replace this with the host's WhatsApp number in international format (digits only).
-    const WHATSAPP_NUMBER = "254798326098";
-    const STAYS = {
-      "one-bedroom": {
-        name: "One-bedroom",
-        location: "Misty Springs, Westlands",
-        summary: "One bedroom · Misty Springs, Westlands",
-        rates: "KSh 8,500 per night · KSh 180,000 per month"
-      },
-      "two-bedroom": {
-        name: "Two-bedroom",
-        location: "Westlands",
-        summary: "Two bedrooms · Westlands",
-        rates: "KSh 13,000 per night"
-      },
-      "three-bedroom": {
-        name: "Three-bedroom",
-        location: "Westlands",
-        summary: "Three bedrooms · Westlands",
-        rates: "KSh 13,500 per night"
-      }
-    };
+  <div class="modal-backdrop" id="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+    <div class="modal admin-modal">
+      <button class="modal-close" type="button" aria-label="Close admin" onclick="closeAdmin()">×</button>
+      <div id="admin-login">
+        <div class="section-kicker">Cozyra Homes administration</div>
+        <h2 id="admin-title">Admin login</h2>
+        <div class="form-field full"><label for="admin-password">Password</label><input id="admin-password" type="password" autocomplete="current-password"></div>
+        <button class="whatsapp-submit" type="button" onclick="loginAdmin()">Open admin panel</button>
+        <p class="admin-status" id="login-status"></p>
+      </div>
+      <div id="admin-editor" hidden>
+        <div class="section-kicker">Manage stays</div>
+        <h2>Units and prices</h2>
+        <div class="unit-list" id="admin-unit-list"></div>
+        <form id="unit-form">
+          <input type="hidden" id="unit-id">
+          <div class="form-grid">
+            <div class="form-field full"><label for="unit-name">Unit name</label><input id="unit-name" required placeholder="e.g. Studio apartment"></div>
+            <div class="form-field full"><label for="unit-location">Location</label><input id="unit-location" required placeholder="e.g. Kilimani · Nairobi"></div>
+            <div class="form-field"><label for="unit-nightly">Nightly price (KSh)</label><input id="unit-nightly" type="number" min="0" required placeholder="8500"></div>
+            <div class="form-field"><label for="unit-monthly">Monthly price (KSh)</label><input id="unit-monthly" type="number" min="0" placeholder="180000"></div>
+            <div class="form-field full">
+              <label for="unit-images">Add photos</label>
+              <input id="unit-images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+              <div class="image-order-list" id="image-order-list"></div>
+            </div>
+          </div>
+          <div class="admin-actions">
+            <button type="button" onclick="resetUnitForm()">Clear</button>
+            <button class="admin-save" type="submit">Save unit</button>
+          </div>
+          <p class="admin-status" id="admin-status"></p>
+        </form>
+      </div>
+    </div>
+  </div>
 
-    const directMessage = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I'd like to ask about availability at Cozyra Homes.")}`;
-    document.querySelectorAll("[data-whatsapp-link]").forEach((link) => {
-      link.href = directMessage;
+  <script>
+    const WHATSAPP_NUMBER = "254798326098";
+    const UNIT_STORAGE_KEY = "cozyra-homes-units";
+    const ADMIN_PASSWORD_HASH = "80bccbf36b89c3b9a221090f15a15888b5ff4e1361fc9dd97d879d80c68034ab";
+    const DEFAULT_UNITS = [
+      { id: "one-bedroom", name: "One-bedroom apartment", location: "Westlands · Misty Springs", nightly: 8500, monthly: 180000, image: "bnb-11.jpeg", images: ["bnb-11.jpeg","bnb-10.jpeg","bnb-9.jpeg","bnb-8.jpeg","bnb-7.jpeg","bnb-6.jpeg","bnb-5.jpeg","bnb-4.jpeg","bnb-3.jpeg","bnb-2.jpeg","gym.jpeg","swimming.jpeg"] },
+      { id: "two-bedroom", name: "Two-bedroom apartment", location: "Westlands", nightly: 13000, monthly: 0, image: "bnb-2br-01.jpeg", images: ["bnb-2br-01.jpeg","bnb-2br-02.jpeg","bnb-2br-03.jpeg","bnb-2br-04.jpeg","bnb-2br-05.jpeg","bnb-2br-06.jpeg","bnb-2br-07.jpeg","bnb-2br-08.jpeg","bnb-2br-09.jpeg","bnb-2br-10.jpeg"] },
+      { id: "three-bedroom", name: "Three-bedroom apartment", location: "Westlands", nightly: 13500, monthly: 0, image: "bnb-3br-01.jpeg", images: ["bnb-3br-01.jpeg","bnb-3br-02.jpeg","bnb-3br-03.jpeg","bnb-3br-04.jpeg","bnb-3br-05.jpeg","bnb-3br-06.jpeg","bnb-3br-07.jpeg","bnb-3br-08.jpeg","bnb-3br-09.jpeg"] }
+    ];
+    let units = loadUnits();
+    let draftImages = [];
+
+    function loadUnits() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(UNIT_STORAGE_KEY));
+        if (Array.isArray(saved) && saved.length) {
+          return saved.map((unit) => ({
+            ...unit,
+            image: unit.image || (Array.isArray(unit.images) ? unit.images[0] : ""),
+            images: Array.isArray(unit.images) && unit.images.length ? unit.images : (unit.image ? [unit.image] : [])
+          }));
+        }
+        return DEFAULT_UNITS;
+      } catch {
+        return DEFAULT_UNITS;
+      }
+    }
+
+    function saveUnits() {
+      try {
+        localStorage.setItem(UNIT_STORAGE_KEY, JSON.stringify(units));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function formatKsh(value) {
+      return Number(value || 0).toLocaleString("en-US");
+    }
+
+    function escapeHtml(value) {
+      return String(value || "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[char]));
+    }
+
+    function unitRates(unit) {
+      const rates = [`KSh ${formatKsh(unit.nightly)} per night`];
+      if (Number(unit.monthly) > 0) rates.push(`KSh ${formatKsh(unit.monthly)} per month`);
+      return rates.join(" · ");
+    }
+
+    function getUnit(id) {
+      return units.find((unit) => unit.id === id) || units[0];
+    }
+
+    function renderListing() {
+      const grid = document.getElementById("listing-grid");
+      grid.innerHTML = units.map((unit) => `
+        <a class="listing-card" href="${document.getElementById(unit.id) ? "#" + unit.id : "javascript:void(0)"}" ${document.getElementById(unit.id) ? "" : `onclick="openBooking('${unit.id}')"`}>
+          <img class="listing-card-image" src="${escapeHtml(unit.image || (unit.images && unit.images[0]) || "bnb-header.jpeg")}" alt="${escapeHtml(unit.name)}" loading="lazy">
+          <div class="listing-card-content">
+            <p class="listing-card-title">${unit.name}</p>
+            <p class="listing-card-location">${unit.location}</p>
+            <p class="listing-card-rate"><strong>KSh ${formatKsh(unit.nightly)}</strong> per night</p>
+          </div>
+        </a>
+      `).join("");
+
+      const propertySelect = document.getElementById("booking-property");
+      propertySelect.innerHTML = units.map((unit) => `<option value="${unit.id}">${unit.name} · ${unit.location}</option>`).join("");
+    }
+
+    function renderUnitGallery(section, unit) {
+      let gallery = section.querySelector(".property-gallery");
+      if (!gallery) {
+        gallery = document.createElement("div");
+        gallery.className = "property-gallery";
+        section.appendChild(gallery);
+      }
+      const images = unit.images && unit.images.length ? unit.images : (unit.image ? [unit.image] : ["bnb-header.jpeg"]);
+      gallery.setAttribute("aria-label", `Photos of ${unit.name}`);
+      gallery.innerHTML = images.map((src, index) => `
+        <figure class="property-photo">
+          <img src="${escapeHtml(src)}" alt="${escapeHtml(unit.name)} photo ${index + 1}" loading="lazy">
+          <figcaption>Photo ${index + 1}</figcaption>
+        </figure>
+      `).join("");
+    }
+
+    function ensureUnitSection(unit) {
+      let section = document.querySelector(`[data-unit-id="${CSS.escape(unit.id)}"]`);
+      if (section) return section;
+      section = document.createElement("section");
+      section.className = "section wrap";
+      section.id = unit.id;
+      section.dataset.unitId = unit.id;
+      section.innerHTML = `
+        <div class="section-top"><div><div class="section-kicker">Cozyra Homes</div><h2></h2><p class="section-sub"></p></div></div>
+        <div class="property-details" aria-label="Property location and rates">
+          <div><span class="property-details-label">Location</span><p class="property-name"></p><p class="property-type"></p></div>
+          <div class="property-rates"></div>
+          <button class="availability-button" type="button" onclick="openBooking('${escapeHtml(unit.id)}')">Check availability</button>
+        </div>
+      `;
+      document.getElementById("host").before(section);
+      return section;
+    }
+
+    function syncExistingDetails() {
+      units.forEach((unit) => {
+        const section = ensureUnitSection(unit);
+        const name = section.querySelector(".property-name");
+        const type = section.querySelector(".property-type");
+        const heading = section.querySelector("h2");
+        const sub = section.querySelector(".section-sub");
+        const ratesContainer = section.querySelector(".property-rates");
+        if (heading) heading.textContent = unit.name.replace(" apartment", " stay");
+        if (sub) sub.textContent = unit.location;
+        if (name) name.textContent = unit.location;
+        if (type) type.textContent = unit.name;
+        if (ratesContainer) {
+          ratesContainer.innerHTML = `<div class="property-rate"><span>Per night</span><strong>KSh ${formatKsh(unit.nightly)}</strong></div>`;
+          if (Number(unit.monthly) > 0) {
+            ratesContainer.innerHTML += `<div class="property-rate"><span>Per month</span><strong>KSh ${formatKsh(unit.monthly)}</strong></div>`;
+          }
+        }
+        renderUnitGallery(section, unit);
+      });
+    }
+
+    function renderAdminList() {
+      document.getElementById("admin-unit-list").innerHTML = units.map((unit) => `
+        <div class="unit-list-item">
+          <div><strong>${unit.name}</strong><br>${unit.location} · KSh ${formatKsh(unit.nightly)} nightly</div>
+          <button type="button" onclick="editUnit('${unit.id}')">Edit</button>
+        </div>
+      `).join("");
+    }
+
+    function openAdmin() {
+      document.getElementById("admin-modal").classList.add("open");
+      document.body.style.overflow = "hidden";
+      document.getElementById("admin-password").focus();
+    }
+
+    function closeAdmin() {
+      document.getElementById("admin-modal").classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    async function sha256(value) {
+      const bytes = new TextEncoder().encode(value);
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function loginAdmin() {
+      const password = document.getElementById("admin-password").value;
+      const hash = await sha256(password);
+      if (hash !== ADMIN_PASSWORD_HASH) {
+        document.getElementById("login-status").textContent = "Incorrect password.";
+        return;
+      }
+      document.getElementById("admin-login").hidden = true;
+      document.getElementById("admin-editor").hidden = false;
+      renderAdminList();
+      resetUnitForm();
+    }
+
+    function resetUnitForm() {
+      document.getElementById("unit-form").reset();
+      document.getElementById("unit-id").value = "";
+      draftImages = [];
+      renderImageOrder();
+    }
+
+    function renderImageOrder() {
+      const list = document.getElementById("image-order-list");
+      list.innerHTML = draftImages.map((src, index) => `
+        <div class="image-order-item">
+          <img src="${escapeHtml(src)}" alt="Selected photo ${index + 1}">
+          <span>${index === 0 ? "Cover photo" : `Photo ${index + 1}`}</span>
+          <div class="image-order-actions">
+            <button type="button" title="Move earlier" onclick="moveImage(${index}, -1)" ${index === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" title="Move later" onclick="moveImage(${index}, 1)" ${index === draftImages.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" title="Remove" onclick="removeImage(${index})">×</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function moveImage(index, direction) {
+      const target = index + direction;
+      if (target < 0 || target >= draftImages.length) return;
+      [draftImages[index], draftImages[target]] = [draftImages[target], draftImages[index]];
+      renderImageOrder();
+    }
+
+    function removeImage(index) {
+      draftImages.splice(index, 1);
+      renderImageOrder();
+    }
+
+    function resizeImage(file) {
+      return new Promise((resolve, reject) => {
+        if (!file.type.startsWith("image/")) {
+          reject(new Error("Please select image files."));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const image = new Image();
+          image.onload = () => {
+            const maxSize = 1200;
+            const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(image.width * scale);
+            canvas.height = Math.round(image.height * scale);
+            const context = canvas.getContext("2d");
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, canvas.width, canvas.height);
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", 0.78));
+          };
+          image.onerror = () => reject(new Error("Could not read one of the photos."));
+          image.src = reader.result;
+        };
+        reader.onerror = () => reject(new Error("Could not read one of the photos."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function editUnit(id) {
+      const unit = getUnit(id);
+      document.getElementById("unit-id").value = unit.id;
+      document.getElementById("unit-name").value = unit.name;
+      document.getElementById("unit-location").value = unit.location;
+      document.getElementById("unit-nightly").value = unit.nightly;
+      document.getElementById("unit-monthly").value = unit.monthly || "";
+      draftImages = [...(unit.images && unit.images.length ? unit.images : (unit.image ? [unit.image] : []))];
+      renderImageOrder();
+    }
+
+    document.getElementById("unit-images").addEventListener("change", async (event) => {
+      const status = document.getElementById("admin-status");
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      status.textContent = "Preparing photos...";
+      try {
+        for (const file of files) {
+          if (draftImages.length >= 12) {
+            status.textContent = "A unit can have up to 12 photos.";
+            break;
+          }
+          draftImages.push(await resizeImage(file));
+        }
+        renderImageOrder();
+        status.textContent = "Photos added. Use the arrows to arrange them.";
+      } catch (error) {
+        status.textContent = error.message;
+      }
+      event.target.value = "";
+    });
+
+    document.getElementById("unit-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const idInput = document.getElementById("unit-id").value;
+      const name = document.getElementById("unit-name").value.trim();
+      const location = document.getElementById("unit-location").value.trim();
+      const nightly = Number(document.getElementById("unit-nightly").value);
+      const monthly = Number(document.getElementById("unit-monthly").value || 0);
+      if (!name || !location || nightly < 0) return;
+      const images = [...draftImages];
+      const image = images[0] || "";
+
+      if (idInput) {
+        const unit = getUnit(idInput);
+        Object.assign(unit, { name, location, nightly, monthly, image, images });
+      } else {
+        const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString().slice(-5);
+        units.push({ id, name, location, nightly, monthly, image, images });
+      }
+      if (!saveUnits()) {
+        document.getElementById("admin-status").textContent = "Could not save: too many or very large photos. Remove some photos and try again.";
+        return;
+      }
+      renderListing();
+      syncExistingDetails();
+      renderAdminList();
+      resetUnitForm();
+      document.getElementById("admin-status").textContent = "Saved in this browser.";
     });
 
     function updateBookingStay(propertyId) {
-      const stay = STAYS[propertyId] || STAYS["one-bedroom"];
-      document.getElementById("booking-property").value = propertyId in STAYS ? propertyId : "one-bedroom";
-      document.getElementById("modal-stay").innerHTML = `${stay.summary}<small>${stay.rates}</small>`;
+      const stay = getUnit(propertyId);
+      document.getElementById("booking-property").value = propertyId in units.reduce((result, unit) => (result[unit.id] = true, result), {}) ? propertyId : units[0].id;
+      document.getElementById("modal-stay").innerHTML = `${stay.name}<small>${unitRates(stay)}</small>`;
     }
 
-    function openBooking(propertyId = "one-bedroom") {
+    function openBooking(propertyId = units[0].id) {
       updateBookingStay(propertyId);
       const bookingCheckin = document.getElementById("booking-checkin");
       const bookingCheckout = document.getElementById("booking-checkout");
@@ -367,9 +684,7 @@
       document.body.style.overflow = "hidden";
     }
 
-    document.getElementById("booking-property").addEventListener("change", (event) => {
-      updateBookingStay(event.target.value);
-    });
+    document.getElementById("booking-property").addEventListener("change", (event) => updateBookingStay(event.target.value));
 
     function closeBooking() {
       document.getElementById("booking-modal").classList.remove("open");
@@ -396,19 +711,29 @@
       form.elements.checkout.setCustomValidity("");
       const name = form.elements.name.value.trim();
       const guests = form.elements.guests.value;
-      const propertyId = form.elements.property.value;
-      const stay = STAYS[propertyId];
-      const message = `Hi! I'm ${name}. I'm interested in the ${stay.name.toLowerCase()} apartment in ${stay.location}. Could you please check availability for ${checkin} to ${checkout} for ${guests}? I saw the rate is ${stay.rates}.`;
-      const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+      const stay = getUnit(form.elements.property.value);
+      const message = `Hi! I'm ${name}. I'm interested in ${stay.name} in ${stay.location}. Could you please check availability for ${checkin} to ${checkout} for ${guests}? I saw the rate is ${unitRates(stay)}.`;
+      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
     });
 
     document.getElementById("booking-modal").addEventListener("click", (event) => {
       if (event.target.id === "booking-modal") closeBooking();
     });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") closeBooking();
+    document.getElementById("admin-modal").addEventListener("click", (event) => {
+      if (event.target.id === "admin-modal") closeAdmin();
     });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeBooking();
+        closeAdmin();
+      }
+    });
+    document.querySelectorAll("[data-whatsapp-link]").forEach((link) => {
+      link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I'd like to ask about availability at Cozyra Homes.")}`;
+    });
+
+    renderListing();
+    syncExistingDetails();
     document.getElementById("year").textContent = new Date().getFullYear();
   </script>
 </body>
