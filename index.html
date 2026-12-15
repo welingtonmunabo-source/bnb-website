@@ -11,6 +11,8 @@
   <link rel="preconnect" href="https://wvhpzgyohtxzywhfvxsr.supabase.co">
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
     :root {
       --ink: #1f1b18;
@@ -388,7 +390,7 @@
             <div class="form-field full">
               <label for="unit-images">Add photos</label>
               <input id="unit-images" type="file" accept="image/jpeg,image/png,image/webp" multiple>
-              <span class="privacy-note">Captions are suggested from the filename and can be edited before saving.</span>
+              <span class="privacy-note">Photo names are suggested automatically. Edit each name below before saving if a suggestion is not accurate.</span>
               <div class="image-order-list" id="image-order-list"></div>
             </div>
           </div>
@@ -467,20 +469,26 @@
     };
     function imageCaptionFromFilename(filename) {
       const base = String(filename || "").split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+      if (/^[0-9a-f]{8}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{12}$/i.test(base)) return "";
       const meaningful = base.replace(/^\d+[-_ ]*/, "").replace(/^(bnb|img|dsc)[-_ ]*/i, "").replace(/\d{3,}/g, "").replace(/[-_]+/g, " ").trim();
       const caption = meaningful.replace(/\b\w/g, (letter) => letter.toUpperCase());
       return caption || "Unit interior";
     }
 
     function normalizeUnit(unit) {
-      const images = (Array.isArray(unit.images) ? unit.images : (unit.image ? [unit.image] : [])).map((photo) => {
+      const images = (Array.isArray(unit.images) ? unit.images : (unit.image ? [unit.image] : [])).map((photo, index) => {
         const src = typeof photo === "string" ? photo : photo.src;
         const filename = String(src || "").startsWith("data:") ? "" : String(src || "").split(/[\\/]/).pop();
+        const filenameBase = filename.replace(/\.[^.]+$/, "");
+        const filenameLooksLikeUuid = /^[0-9a-f]{8}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{12}$/i.test(filenameBase);
+        const storedCaption = typeof photo === "object" && photo.caption ? String(photo.caption).trim() : "";
+        const looksLikeUploadFilename = /^[0-9a-f]{8}[-_ ]+[0-9a-f]/i.test(storedCaption.replace(/[-_]+/g, " "));
+        const filenameCaption = DEFAULT_IMAGE_CAPTIONS[filename] || imageCaptionFromFilename(filename);
         return {
           src,
-          caption: typeof photo === "object" && photo.caption
-            ? String(photo.caption)
-            : (DEFAULT_IMAGE_CAPTIONS[filename] || imageCaptionFromFilename(filename))
+          caption: storedCaption && !looksLikeUploadFilename && !filenameLooksLikeUuid && storedCaption !== "Unit interior"
+            ? storedCaption
+            : (filenameCaption || ["Stylish apartment interior", "Bright apartment space", "Modern living space", "Comfortable interior"][index % 4])
         };
       }).filter((photo) => photo.src);
       return { ...unit, images, image: unit.image || (images[0] && images[0].src) || "" };
@@ -492,6 +500,100 @@
     let viewerImageIndex = 0;
     let activeAdminSession = null;
     let unitsChannel = null;
+    let photoDetector = null;
+    let photoDetectorLoading = null;
+    const photoCaptionCache = new Map();
+
+    async function getPhotoDetector() {
+      if (photoDetector) return photoDetector;
+      if (!photoDetectorLoading) {
+        photoDetectorLoading = window.cocoSsd
+          ? window.cocoSsd.load({ base: "lite_mobilenet_v2" })
+          : Promise.reject(new Error("Photo detector did not load."));
+      }
+      photoDetector = await photoDetectorLoading;
+      return photoDetector;
+    }
+
+    function filenameCaptionHint(filename) {
+      const name = String(filename || "").toLowerCase();
+      if (/(bed|bedroom|bdr|master)/.test(name)) return "Comfortable bedroom";
+      if (/(bath|toilet|shower|washroom)/.test(name)) return "Modern bathroom";
+      if (/(living|lounge|sitting|parlor)/.test(name)) return "Relaxing lounge";
+      if (/(kitchen|cooker|pantry)/.test(name)) return "Fully equipped kitchen";
+      if (/(dining|diner|table)/.test(name)) return "Dining and living area";
+      if (/(balcony|terrace|patio|pool|swim)/.test(name)) return "Private balcony";
+      if (/(gym|fitness|workout)/.test(name)) return "Residents' fitness room";
+      if (/(entrance|entry|hall|corridor|landing)/.test(name)) return "Bright apartment entryway";
+      return "";
+    }
+
+    async function analyzePhotoCaption(src, filename = "", imageIndex = 0, unitName = "") {
+      if (!src) return "Stylish apartment interior";
+      const hint = filenameCaptionHint(filename);
+      if (hint) return hint;
+      if (photoCaptionCache.has(src)) return photoCaptionCache.get(src);
+
+      try {
+        const detector = await getPhotoDetector();
+        const image = new Image();
+        image.crossOrigin = "anonymous";
+        const loaded = new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error("Could not analyze photo."));
+        });
+        image.src = src;
+        await loaded;
+
+        const predictions = await detector.detect(image);
+        const detected = predictions.filter((item) => item.score >= 0.45).map((item) => item.class.toLowerCase());
+
+        let caption = "";
+        if (detected.includes("bed")) {
+          const bedroomNames = ["Comfortable bedroom", "Bright guest bedroom", "Relaxing bedroom"];
+          caption = bedroomNames[imageIndex % bedroomNames.length];
+        }
+        else if (detected.includes("toilet") || detected.includes("sink")) {
+          const bathroomNames = ["Modern bathroom", "Fresh private bathroom", "Well-appointed bathroom"];
+          caption = bathroomNames[imageIndex % bathroomNames.length];
+        }
+        else if (detected.includes("refrigerator") || detected.includes("oven") || detected.includes("microwave")) {
+          const kitchenNames = ["Modern fitted kitchen", "Fully equipped kitchen", "Contemporary kitchenette"];
+          caption = kitchenNames[imageIndex % kitchenNames.length];
+        }
+        else if (detected.includes("dining table")) {
+          const diningNames = ["Dining and living area", "Modern dining area", "Open-plan dining space"];
+          caption = diningNames[imageIndex % diningNames.length];
+        }
+        else if (detected.includes("couch") || detected.includes("tv")) {
+          const loungeNames = ["Bright living room", "Relaxing lounge", "Comfortable living area"];
+          caption = loungeNames[imageIndex % loungeNames.length];
+        }
+        else if (detected.includes("chair") && detected.includes("potted plant")) {
+          caption = "Stylish lounge area";
+        }
+        else if (detected.includes("chair")) {
+          caption = "Comfortable sitting area";
+        }
+
+        if (!caption) {
+          const interiorNames = ["Stylish apartment interior", "Bright apartment space", "Modern living space"];
+          caption = hint || (/\bstudio\b/i.test(unitName)
+            ? ["Bright studio interior", "Comfortable studio space", "Relaxing studio interior"][imageIndex % 3]
+            : interiorNames[imageIndex % interiorNames.length]);
+        }
+        photoCaptionCache.set(src, caption);
+        return caption;
+      } catch (error) {
+        console.warn("Could not analyze property photo:", error);
+        const interiorNames = ["Stylish apartment interior", "Bright apartment space", "Modern living space"];
+        const fallback = hint || (/\bstudio\b/i.test(unitName)
+          ? ["Bright studio interior", "Comfortable studio space", "Relaxing studio interior"][imageIndex % 3]
+          : interiorNames[imageIndex % interiorNames.length]);
+        photoCaptionCache.set(src, fallback);
+        return fallback;
+      }
+    }
 
     async function loadUnits() {
       if (!supabaseClient) throw new Error("Cloud service did not load. Check your internet connection and reload.");
@@ -536,11 +638,8 @@
     async function refreshPublicUnits() {
       try {
         const remoteUnits = await loadUnits();
-        if (remoteUnits.length) {
-          units = remoteUnits;
-          renderListing();
-          syncExistingDetails();
-        }
+        units = remoteUnits;
+        syncUnitsUI();
         document.getElementById("site-status").hidden = true;
       } catch (error) {
         console.error("Could not load shared Cozyra listings:", error);
@@ -658,6 +757,25 @@
 
       const propertySelect = document.getElementById("booking-property");
       propertySelect.innerHTML = units.map((unit) => `<option value="${escapeHtml(unit.id)}">${escapeHtml(unit.name)} · ${escapeHtml(unit.location)}</option>`).join("");
+      syncUnitNavigation();
+    }
+
+    function syncUnitNavigation() {
+      const nav = document.querySelector(".nav-links");
+      if (!nav) return;
+      nav.querySelectorAll("[data-dynamic-unit]").forEach((link) => link.remove());
+
+      const howItWorksLink = nav.querySelector('a[href="#how-it-works"]');
+      units.forEach((unit) => {
+        let link = Array.from(nav.querySelectorAll("a")).find((item) => item.getAttribute("href") === `#${unit.id}`);
+        if (!link) {
+          link = document.createElement("a");
+          link.href = `#${unit.id}`;
+          link.dataset.dynamicUnit = "true";
+          nav.insertBefore(link, howItWorksLink);
+        }
+        link.textContent = unit.name.replace(/\bapartment\b/i, "stay");
+      });
     }
 
     function renderUnitGallery(section, unit) {
@@ -699,6 +817,10 @@
     }
 
     function syncExistingDetails() {
+      const activeUnitIds = new Set(units.map((unit) => unit.id));
+      document.querySelectorAll("[data-unit-id]").forEach((section) => {
+        if (!activeUnitIds.has(section.dataset.unitId)) section.remove();
+      });
       units.forEach((unit) => {
         const section = ensureUnitSection(unit);
         const name = section.querySelector(".property-name");
@@ -706,7 +828,9 @@
         const heading = section.querySelector("h2");
         const sub = section.querySelector(".section-sub");
         const ratesContainer = section.querySelector(".property-rates");
-        if (heading) heading.textContent = unit.name.replace(" apartment", " stay");
+        if (heading) {
+          heading.textContent = unit.name.replace(/\bapartment$/i, "stay");
+        }
         if (sub) sub.textContent = unit.location;
         if (name) name.textContent = unit.location;
         if (type) type.textContent = unit.name;
@@ -717,7 +841,33 @@
           }
         }
         renderUnitGallery(section, unit);
+        applyAnalyzedPhotoCaptions(unit, section);
       });
+    }
+
+    async function applyAnalyzedPhotoCaptions(unit, section) {
+      if (!unit.images || !unit.images.length) return;
+      let changed = false;
+      for (let index = 0; index < unit.images.length; index++) {
+        const photo = unit.images[index];
+        const filename = String(photo.src || "").split(/[\\/]/).pop();
+        const genericCaption = /^(Property view|Unit interior|Stylish apartment interior|Bright apartment space|Modern living space|Comfortable interior|$)/i.test(String(photo.caption || "").trim());
+        const filenameLooksGeneric = /^[0-9a-f]{8}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{12}$/i.test(filename.replace(/\.[^.]+$/, ""));
+        const needsAnalysis = genericCaption || filenameLooksGeneric
+          || /^[0-9a-f]{8}[-_ ]+[0-9a-f]/i.test(String(photo.caption || "").trim());
+        if (!needsAnalysis) continue;
+        const caption = await analyzePhotoCaption(photo.src, filename, index, unit.name);
+        if (caption && caption !== photo.caption) {
+          photo.caption = caption;
+          changed = true;
+        }
+      }
+      if (changed && section.isConnected) renderUnitGallery(section, unit);
+    }
+
+    function syncUnitsUI() {
+      syncExistingDetails();
+      renderListing();
     }
 
     function renderAdminList() {
@@ -798,8 +948,7 @@
         if (!savedUnits.length) {
           for (const unit of units) await saveUnitCloud(unit, null);
         }
-        renderListing();
-        syncExistingDetails();
+        syncUnitsUI();
         document.getElementById("admin-status").textContent = savedUnits.length
           ? "Changes are shared with website visitors."
           : "Default listings were added to shared storage.";
@@ -835,7 +984,7 @@
       list.innerHTML = draftImages.map((photo, index) => `
         <div class="image-order-item">
           <img src="${escapeHtml(photo.src)}" alt="${escapeHtml(photo.caption)}">
-          <input class="image-caption-input" aria-label="Photo caption" value="${escapeHtml(photo.caption)}" oninput="draftImages[${index}].caption = this.value">
+          <input class="image-caption-input" aria-label="Photo name" title="Enter the room or feature shown" placeholder="e.g. Comfortable bedroom" value="${escapeHtml(photo.caption)}" oninput="draftImages[${index}].caption = this.value">
           <div class="image-order-actions">
             <button type="button" title="Move earlier" onclick="moveImage(${index}, -1)" ${index === 0 ? "disabled" : ""}>↑</button>
             <button type="button" title="Move later" onclick="moveImage(${index}, 1)" ${index === draftImages.length - 1 ? "disabled" : ""}>↓</button>
@@ -903,11 +1052,15 @@
       if (!files.length) return;
       status.textContent = "Preparing photos...";
       try {
-        for (const file of files) {
-          draftImages.push({ src: await resizeImage(file), caption: imageCaptionFromFilename(file.name) });
+        for (let index = 0; index < files.length; index++) {
+          const file = files[index];
+          const resized = await resizeImage(file);
+          const unitName = document.getElementById("unit-name").value.trim();
+          const caption = await analyzePhotoCaption(resized, file.name, draftImages.length + index, unitName);
+          draftImages.push({ src: resized, caption });
         }
         renderImageOrder();
-        status.textContent = "Photos added. Use the arrows to arrange them.";
+        status.textContent = "Photos added. Review and edit each photo name before saving.";
       } catch (error) {
         status.textContent = error.message;
       }
@@ -945,8 +1098,7 @@
         document.getElementById("admin-status").textContent = error.message || "Could not save shared changes.";
         return;
       }
-      renderListing();
-      syncExistingDetails();
+      syncUnitsUI();
       renderAdminList();
       resetUnitForm();
       document.getElementById("admin-status").textContent = "Saved. Changes are now visible to all visitors.";
@@ -993,10 +1145,9 @@
       await Promise.all(units.map((unit, index) => supabaseClient.from("units").update({ sort_order: index }).eq("id", unit.id)));
       const section = document.querySelector(`[data-unit-id="${id}"]`);
       if (section) section.remove();
-      renderListing();
+      syncUnitsUI();
       renderAdminList();
       resetUnitForm();
-      syncExistingDetails();
       document.getElementById("admin-status").textContent = "Unit deleted for all visitors.";
     }
 
@@ -1028,8 +1179,7 @@
           if (paths.length) await supabaseClient.storage.from(SUPABASE_BUCKET).remove(paths);
         }
         units = await loadUnits();
-        renderListing();
-        syncExistingDetails();
+        syncUnitsUI();
         renderAdminList();
         resetUnitForm();
         document.getElementById("admin-status").textContent = "Backup restored to shared storage.";
@@ -1152,8 +1302,7 @@
       link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I'd like to ask about availability at Cozyra Homes.")}`;
     });
 
-    renderListing();
-    syncExistingDetails();
+    syncUnitsUI();
     document.getElementById("year").textContent = new Date().getFullYear();
     refreshPublicUnits();
     watchSharedUnits();
