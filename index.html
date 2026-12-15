@@ -475,6 +475,12 @@
       return caption || "Unit interior";
     }
 
+    function isGeneratedPhotoCaption(caption) {
+      const value = String(caption || "").trim();
+      return /^[0-9a-f]{24,}$/i.test(value)
+        || /^[0-9a-f]{5,}(?:[-_ ]+[0-9a-f]{1,}){2,}$/i.test(value);
+    }
+
     function normalizeUnit(unit) {
       const images = (Array.isArray(unit.images) ? unit.images : (unit.image ? [unit.image] : [])).map((photo, index) => {
         const src = typeof photo === "string" ? photo : photo.src;
@@ -482,7 +488,7 @@
         const filenameBase = filename.replace(/\.[^.]+$/, "");
         const filenameLooksLikeUuid = /^[0-9a-f]{8}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{12}$/i.test(filenameBase);
         const storedCaption = typeof photo === "object" && photo.caption ? String(photo.caption).trim() : "";
-        const looksLikeUploadFilename = /^[0-9a-f]{8}[-_ ]+[0-9a-f]/i.test(storedCaption.replace(/[-_]+/g, " "));
+        const looksLikeUploadFilename = isGeneratedPhotoCaption(storedCaption);
         const filenameCaption = DEFAULT_IMAGE_CAPTIONS[filename] || imageCaptionFromFilename(filename);
         return {
           src,
@@ -853,8 +859,7 @@
         const filename = String(photo.src || "").split(/[\\/]/).pop();
         const genericCaption = /^(Property view|Unit interior|Stylish apartment interior|Bright apartment space|Modern living space|Comfortable interior|$)/i.test(String(photo.caption || "").trim());
         const filenameLooksGeneric = /^[0-9a-f]{8}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{4}[-_]?[0-9a-f]{12}$/i.test(filename.replace(/\.[^.]+$/, ""));
-        const needsAnalysis = genericCaption || filenameLooksGeneric
-          || /^[0-9a-f]{8}[-_ ]+[0-9a-f]/i.test(String(photo.caption || "").trim());
+        const needsAnalysis = genericCaption || filenameLooksGeneric || isGeneratedPhotoCaption(photo.caption);
         if (!needsAnalysis) continue;
         const caption = await analyzePhotoCaption(photo.src, filename, index, unit.name);
         if (caption && caption !== photo.caption) {
